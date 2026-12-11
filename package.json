@@ -1,0 +1,16 @@
+{
+  "name": "whiskerwatch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --configLoader runner --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner --host 127.0.0.1"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "vite": "6.3.6"
+  }
+}
