@@ -1,0 +1,27 @@
+const shapes:Record<string,string>={
+  crest:'<path d="M4 5.4 9.4 9a11 11 0 0 1 5.2 0L20 5.4l-.8 10.4c-.3 3-4.4 5.6-7.2 6.2-2.8-.6-7-3.2-7.2-6.2z"/><path d="m7.5 13.2 2.3.9m6.7-.9-2.3.9m-3.2 2.1h2l-1 1zM12 1.2v3M4 2.7l1.5 2M20 2.7l-1.5 2"/>',
+  wand:'<path d="m3 21 11-11m-.5-7.4a6 6 0 0 0 8 7.8 6 6 0 1 1-8-7.8Z"/><path d="M4.5 4v4m-2-2h4M19 15v4m-2-2h4"/>',
+  acorn:'<path d="M5 11c-2.9 5.8 1.1 9.2 5.5 10.8 1.5-1.2 4.7-1 6.7-4.8l1.2-2.3M3.8 9c.8-2.6 4.2-5.2 9.3-3.8 4.3 1.1 7 4.4 6.5 8.1-.1 1-.8 1.6-2 1.2L5 11.1Q3.5 10.7 3.8 9ZM12.5 5q0-3 4.4-3.5m-9 6 1.6 2m3-1.6 1.6 2m2.5.1 1.4 1.9"/>',
+  bell:'<path d="M4 17c3-2 2.6-5 3-8.1a5.1 5.1 0 0 1 10.1 0c.4 3.1 0 6.1 3 8.1zM10 20a2.3 2.3 0 0 0 4 0M11 3V2h2v1M7 14h10"/>',
+  book:'<path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v14"/>',
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM15.5 8.5q4 3.5 0 7M18.5 5.5q7 6.5 0 13"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
+  moon:'<path d="M20.6 14.6A8.5 8.5 0 0 1 9.5 3a9 9 0 1 0 11.1 11.6Z"/><path d="M17.3 2.7v5m-2.5-2.5h5"/>',
+  star:'<path d="m12 2 2.3 6.7 7 2.4-7 2.7L12 21l-2.6-7.2L2 11.1l7.4-2.4Z"/>',
+  check:'<path d="m4.5 12 5 5L20 6.5"/>',close:'<path d="m5 5 14 14m0-14L5 19"/>',
+  sword:'<path d="m5 20 4-4m-3-3 6 6m-3-6L18 3l3-.5-.6 3.5L12 16"/>',
+  bolt:'<path d="m13.4 2-9 12h6.8L10 22l10-13h-7z"/>',
+  gem:'<path d="m12 2 8 9-8 11-8-11zM4 11h16m-8-9v20"/>',
+  heart:'<path d="M12 21C8 17.7 2 13.3 2 8.2 2 2.8 9 1.5 12 6c3-4.5 10-3.2 10 2.2 0 5.1-6 9.5-10 12.8Z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  wind:'<path d="M2 8h12q6 0 3-4M3 12h16q5 1 2 4M5 16h7q5 0 3 4"/>',
+  leaf:'<path d="M20 3Q6 1 4 11q-2 9 6 8 10-1 10-16Zm-2 3L3 21"/>',
+  orb:'<circle cx="12" cy="12" r="7"/><path d="M2 6l1-3 3-1m12 20 3-1 1-3"/>',
+  needle:'<path d="m2 22 7-11 10-9 3 3-9 10z"/>',
+  wave:'<path d="M1 12h5l2-7 4 15 3-17 3 13 2-4h3"/>',
+  pause:'<path d="M8 5v14m8-14v14" stroke-width="3"/>',
+  rat:'<path d="M5 15c-1.2-1.4-.8-3.6.3-5.1C3 5 9 3 11 7.4q6-.2 9.5 5.2l1 2-5 .8q-4 3.8-9.5 1.2C4 20 1 18 2 15"/><circle cx="16.5" cy="11.4" r=".6"/>',
+  paw:'<ellipse cx="7" cy="7" rx="1.8" ry="2.6"/><ellipse cx="12.7" cy="5.4" rx="1.8" ry="2.7"/><ellipse cx="18.1" cy="8.1" rx="1.8" ry="2.5"/><path d="M6 17c0-2.2 3.5-7 6-7s5.5 4.5 5.5 7-2.7 3.3-5.5 2.1c-3 1.5-6 .4-6-2.1Z"/>',
+  control:'<path d="M2 5h20v14H2zM5 9h1m3 0h1m3 0h1m3 0h1M6 14h12"/>'
+}
+export function icon(name:string,cls=''){return '<svg class="icon '+cls+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(shapes[name]??shapes.star)+'</svg>'}
