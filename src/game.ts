@@ -2,7 +2,7 @@ import {balance,bonuses,cats,clamp,difficultyAt,drawCards,islands,rats,rules,thr
 import type {Card,Cat,Element,Rat} from './rules'
 export type Point={x:number,y:number}
 export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'
-export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number}
+export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,damageMultiplier:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number}
 type AttackInstance={jumped:boolean}
 type Impact=Point & {kind:'star'|'shower'|'starfall',timer:number,delay:number,r:number,damage:number,instance:AttackInstance}
 type Pickup=Point & {kind:'health'|'magnet'}
@@ -108,8 +108,9 @@ export class Game {
       }
       if(!pos)return false
     }
-    const hp=rats[type].hp*difficultyAt(this.time).hpMultiplier
-    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
+    const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level)
+    const hp=rats[type].hp*hpMultiplier
+    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,damageMultiplier,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
     return true
   }
   announce(text:string){this.notice=text;this.noticeTTL=3.5}
@@ -129,14 +130,14 @@ export class Game {
     const boss=this.enemies.some(isBoss)
     const wave=this.time>=80&&this.time%rules.wavePeriod<rules.waveLength?1+rules.waveIntensity:1
     const pressure=boss?rules.bossBudget:this.time<this.restUntil?.15:wave
-    this.budget=Math.min(4,this.budget+dt*difficultyAt(this.time).budgetPerSecond*pressure)
+    this.budget=Math.min(4,this.budget+dt*difficultyAt(this.time,this.level).budgetPerSecond*pressure)
     if(this.budget<1||this.enemies.length>=rules.enemyCap)return
     const n=this.random(),type=this.time>rules.slingerTime&&n<.14?'slinger':this.time>rules.skitterTime&&n<.38?'skitter':'nibbler'
     if(this.spawn(type))this.budget-=type==='slinger'?2:1
   }
   hurt(amount:number){
     if(this.mode!=='play'||this.immunity>0||this.dash>0)return
-    this.hp=Math.max(0,this.hp-amount*difficultyAt(this.time).damageMultiplier);this.immunity=rules.hurtImmunity;this.effect('hurt',this.p,30,.32);this.sound('hurt')
+    this.hp=Math.max(0,this.hp-amount);this.immunity=rules.hurtImmunity;this.effect('hurt',this.p,30,.32);this.sound('hurt')
     if(this.hp===0){this.mode='defeat';this.sound('defeat');this.keys.clear()}
   }
   deal(e:Enemy,amount:number,color:string){
@@ -269,7 +270,7 @@ export class Game {
       if(e.hp<=0||this.mode!=='play')return
     }
     const slow=e.chillUntil>this.time?1-balance.iceSlow:1
-    const dealt=e.weakUntil>this.time?1-balance.poisonReduction:1
+    const dealt=e.damageMultiplier*(e.weakUntil>this.time?1-balance.poisonReduction:1)
     e.flash=Math.max(0,e.flash-dt);e.wait-=dt;e.timer-=dt
     if(e.state==='rest'){if(e.timer<=0){e.state='walk';e.wait=isBoss(e)?1.5:2.3}return}
     if(e.state==='dash'){
@@ -277,7 +278,7 @@ export class Game {
       if(d<spec.r+16)this.hurt((spec.damage+4)*dealt)
       if(e.timer<=0){e.state='rest';e.timer=1.4}return
     }
-    const pebble=(angle:number,speed:number)=>this.shoot(e,angle,speed,'pebble',spec.damage,6.5,4.6,-1,undefined,e)
+    const pebble=(angle:number,speed:number)=>this.shoot(e,angle,speed,'pebble',spec.damage*e.damageMultiplier,6.5,4.6,-1,undefined,e)
     if(e.state==='volley'){
       e.beat-=dt
       if(e.beat<=0){const dir=e.angle-.85+e.burst*.22;for(const offset of [-1.35,0,1.35])pebble(dir+offset,162)
@@ -354,17 +355,14 @@ export class Game {
     this.enemies=this.enemies.filter(e=>e.hp>0)
     this.fx=this.fx.filter(f=>(f.life-=dt)>0)
     this.numbers=this.numbers.filter(n=>(n.life-=dt)>0)
-    const cam=this.camera
     this.drops=this.drops.filter(drop=>{
       if(distance(this.p,drop)>balance.dropReach)return true
       if(drop.kind==='health'){
         if(this.hp>=this.maxHP)return true
         this.hp=Math.min(this.maxHP,this.hp+this.maxHP*balance.healthFraction)
       }else{
-        this.gems=this.gems.filter(g=>{
-          if(g.x<cam.x||g.x>cam.x+this.vw||g.y<cam.y||g.y>cam.y+this.vh)return true
-          this.xp+=g.value;return false
-        })
+        for(const gem of this.gems)this.xp+=gem.value
+        this.gems.length=0
       }
       this.sound('gem');return false
     })

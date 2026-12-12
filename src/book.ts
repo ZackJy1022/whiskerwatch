@@ -54,7 +54,7 @@ function chapterText(page: number): string {
     return [
       row(illustration('gem', 'Mint XP gem'), 'XP gem', 'Walk within pickup range to gain XP. Elites leave more. When a level opens, the watch freezes.'),
       row(illustration('health', 'Coral satchel with a cream cross'), 'Health pack', `Each fallen rat has a ${percent(balance.healthChance)} chance to drop a pack. Collect it to restore ${percent(balance.healthFraction)} of maximum HP, up to full health.`),
-      row(illustration('magnet', 'Violet horseshoe magnet'), 'XP magnet', `A separate ${percent(balance.magnetChance)} drop roll can leave a magnet. It gathers every loose gem inside the current view.`),
+      row(illustration('magnet', 'Violet horseshoe magnet'), 'XP magnet', `Collects all XP gems on the map. Each fallen rat has a separate ${percent(balance.magnetChance)} chance to drop one.`),
       row(icon('gem'), 'Choose a reward', 'Click a card or press ' + keys('1') + ', ' + keys('2') + ' or ' + keys('3') + '. Read its exact gain. Extra Projectiles adds one per pick, up to five. Skill upgrades improve area and cooldown together.'),
     ].join('')
   }

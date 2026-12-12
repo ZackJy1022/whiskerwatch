@@ -14,6 +14,7 @@ export const rules = {
 }
 export const balance = {
   speedEarly:1.03, speedLate:1.10, rampSeconds:600,
+  budgetPerLevel:.25, hpPerLevel:.15, damagePerLevel:.12,
   healthChance:0.005, magnetChance:0.005, healthFraction:.20, dropReach:31,
   burnDuration:2, burnInterval:.5, burnFraction:.12,
   lightningChance:.35, lightningFraction:.55, lightningRange:130,
@@ -21,13 +22,13 @@ export const balance = {
   projectileHitCap:3, starRadius:32, starTargetCap:2, starFallTime:.26,
   showerRadius:265, showerImpact:50, showerCount:12, showerDamage:1.9
 }
-// Interpolate from the opening watch to the Regent's arrival using simulation seconds.
-export function difficultyAt(seconds:number) {
+export function difficultyAt(seconds:number, level=1) {
   const progress = clamp(seconds / balance.rampSeconds, 0, 1)
+  const extraLevels = Math.max(0, level - 5)
   return {
-    hpMultiplier: 1.05 + 1.10 * progress,
-    damageMultiplier: 1 + .65 * progress,
-    budgetPerSecond: .85 + 4 * progress
+    hpMultiplier: (1.05 + 1.10 * progress) * (1 + balance.hpPerLevel * extraLevels),
+    damageMultiplier: (1 + .65 * progress) * (1 + balance.damagePerLevel * extraLevels),
+    budgetPerSecond: (.85 + 4 * progress) * (1 + balance.budgetPerLevel * extraLevels)
   }
 }
 export const elements = {

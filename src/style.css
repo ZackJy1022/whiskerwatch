@@ -122,6 +122,26 @@ kbd{font:600 .72rem/1.1 "Segoe UI",sans-serif;white-space:nowrap;padding:3px 6px
 .hud-tools{display:flex;align-items:center;gap:6px;pointer-events:auto}
 .hud-tools button{border:1px solid #b6a47a85;background:#1c2b30ee;border-radius:7px;color:#e8dfc9;font-size:.83rem;font-weight:650;padding:7px 11px;height:37px}
 .hud-tools button:hover,.hud-tools button[aria-pressed=true]{color:#f7d598;border-color:#c8ab77}
+.upgrade[data-choice]{display:grid;align-content:start;min-width:0}
+@media(min-width:681px){
+  .upgrades:has(.recommendation) .upgrade-glyph{margin:49px auto 18px}
+  .upgrades .recommendation + .upgrade-glyph{margin-top:12px}
+}
+.recommendation{
+  display:flex;align-items:center;align-self:center;justify-content:center;gap:6px;
+  margin-top:9px;justify-self:center;padding:0 12px;height:28px;border-radius:6px;
+  background:#a5f2d5;color:#103c36;border:1px solid #d5ffed;
+  font-size:.82rem;font-weight:750;line-height:1.1
+}
+.recommendation .icon{width:17px;height:17px}
+@media(max-width:680px){
+  .upgrades:not(.elements){grid-template-columns:1fr}
+  .upgrade[data-choice]{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+  .upgrade[data-choice] .rarity{grid-column:1/-1}
+  .recommendation{grid-column:1/-1;justify-self:start;margin:3px 0}
+  .upgrades .upgrade[data-choice] .upgrade-glyph{grid-row:span 3;margin:auto}
+  .upgrade[data-choice] b{margin:0;font-size:1.1rem}
+}
 #dialog.enchantment{width:min(980px,100%)}
 .upgrades.elements{grid-template-columns:repeat(4,minmax(0,1fr))}
 .element-card{background:radial-gradient(circle at 50% 36%,color-mix(in srgb,var(--rarity) 12%,#26363c),#1b2a30 80%)}

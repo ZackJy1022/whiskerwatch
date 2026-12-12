@@ -1,7 +1,7 @@
 import {bookHTML,bookPages,paintBook} from './book'
 import {Game} from './game'
 import {cats,rats,clock,threshold,rarities,effects,elements,elementOrder} from './rules'
-import type {Cat} from './rules'
+import type {Cat,Effect} from './rules'
 import {render} from './render'
 import {icon} from './icons'
 import {playSound,soundOn,toggleSound,unlock} from './audio'
@@ -9,6 +9,7 @@ import {playSound,soundOn,toggleSound,unlock} from './audio'
 export const game=new Game(Math.random,playSound)
 const root=document.querySelector<HTMLElement>('#app')!
 const lineup:Cat[]=['ember','mochi','pepper','lyra']
+const recommended=new Set<Effect>(['size','extra','skill','rate'])
 const keys=(s:string)=>`<kbd>${s}</kbd>`
 const art=(cat:Cat)=>`./art/${cat}.webp`
 const controls=`<span>${keys('W A S D')}<i>/</i>${keys('↑ ← ↓ →')} Move</span><span>${keys('E')} Skill</span><span>${keys('Space')} Dodge</span><span>${keys('Esc')} Pause</span>`
@@ -95,11 +96,16 @@ function sync(){
   if(mode==='upgrade'){
     const cards=game.cards.map(({id,tier,gain},i)=>{
       const e=effects[id],r=rarities[tier]
-
+      const badge=recommended.has(id)?`<span class="recommendation">${icon('thumbsUp')}Recommended</span>`:''
       const detail=id==='skill'?`<b>−${gain}% cooldown</b><p>+${Number((gain*2).toFixed(2))}% skill area</p>`:
         id==='extra'?`<b>+1 ${game.cat==='lyra'?'star':'projectile'}</b><p>${game.stats.extra}/5 → ${game.stats.extra+1}/5 bonus stacks</p>`:
         `<b>+${gain}${e.unit}</b><p>${id==='size'&&game.cat==='lyra'?'Star impact radius':e.stat}</p>`
-      return `<button class="upgrade" data-choice="${i}" style="--rarity:${r.color}"><div class="rarity"><span>${r.icon} ${r.name}</span>${keys(String(i+1))}</div><div class="upgrade-glyph">${icon(e.icon)}</div><h3>${e.name}</h3>${detail}</button>`
+      return `<button class="upgrade" data-choice="${i}" style="--rarity:${r.color}">
+        <div class="rarity"><span>${r.icon} ${r.name}</span>${keys(String(i+1))}</div>
+        ${badge}
+        <div class="upgrade-glyph">${icon(e.icon)}</div>
+        <h3>${e.name}</h3>${detail}
+      </button>`
     }).join('')
     modal(`<div class="eyebrow">Level ${game.level}</div><h2 id="dialogTitle">Choose an upgrade</h2><p class="dialog-lead">The garden waits while you choose.</p><div class="upgrades">${cards}</div>`,'levelup')
   }else if(mode==='pause'){
