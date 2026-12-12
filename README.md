@@ -32,7 +32,7 @@ Open the local address printed by Vite. Run `npm run build` to check the TypeScr
 | Read How to Play | Open the book from the main menu or pause menu. Use the page buttons or arrow keys |
 | View guardian stats | Click Stats in the HUD or pause menu |
 
-Walk near mint gems to collect XP. At level 5, choose an element before taking the ordinary reward. Each level earned from excess XP gets its own choice. Combat stays paused throughout. Health packs restore 20% of maximum HP.
+Walk near mint gems to collect XP. At level 5, choose an element before taking the ordinary reward. Each level earned from excess XP gets its own choice. Combat stays paused throughout. You recover 10% of maximum HP at levels 5, 10, 15 and every fifth level after that. Health packs have a 1% drop chance and restore 20% of maximum HP.
 
 **XP Magnet** — Collects all XP gems on the map. Each defeated rat has an independent 0.5% chance to drop one.
 

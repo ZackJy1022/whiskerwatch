@@ -14,7 +14,7 @@ const angleTo=(a:Point,b:Point)=>Math.atan2(b.y-a.y,b.x-a.x)
 const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.y-a.y)
 const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 const TAU=Math.PI*2
-const isBoss=(e:Enemy)=>e.type==='regent'||e.type==='bellcap'
+const isBoss=({type}:{type:Rat})=>type==='regent'||type==='bellcap'
 export class Game {
   random:()=>number
   sound:(name:string)=>void
@@ -63,7 +63,11 @@ export class Game {
   }
   checkLevel(){
     if(this.mode!=='play'||this.xp<threshold(this.level))return
-    this.xp-=threshold(this.level++)
+    this.xp-=threshold(this.level)
+    this.level++
+    if(this.level%balance.healEveryLevels===0){
+      this.hp=Math.min(this.maxHP,this.hp+this.maxHP*balance.levelHealFraction)
+    }
     this.keys.clear();this.sound('level')
     if(this.level===5&&!this.element){this.mode='enchant';return}
     this.offerReward()
@@ -108,7 +112,7 @@ export class Game {
       }
       if(!pos)return false
     }
-    const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level)
+    const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level,isBoss({type}))
     const hp=rats[type].hp*hpMultiplier
     this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,damageMultiplier,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
     return true

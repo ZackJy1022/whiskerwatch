@@ -2,7 +2,7 @@ import './book.css'
 import { drawCat, drawGem, drawRat } from './art'
 import { drawPickup } from './pickupArt'
 import { icon } from './icons'
-import { balance, cats, rats } from './rules'
+import { balance, cats, rats, rules } from './rules'
 import type { Cat, Rat } from './rules'
 
 const guardians: Cat[] = ['ember', 'mochi', 'pepper', 'lyra']
@@ -36,7 +36,7 @@ function chapterText(page: number): string {
     return [
       row(icon('paw'), 'Move', keys('W A S D') + ' or the arrow keys move your guardian. Walk around planters and hedges.'),
       row(icon('star'), 'Cast a skill', keys('E') + ' or the skill button casts when its cooldown reads Ready.'),
-      row(icon('wind'), 'Dodge', keys('Space') + ' or the Dodge button dashes in your movement direction. Watch its cooldown.'),
+      row(icon('wind'), 'Dodge', keys('Space') + ` or the Dodge button dashes in your movement direction. Dodge recharges in ${rules.dodgeCooldown} seconds.`),
       row(icon('pause'), 'Pause and inspect', keys('Esc') + ' or the pause button stops the watch. Open Stats to see your current build.'),
       row(icon('clock'), 'Change speed', 'Click 1× / 2× in the HUD. At 2×, the garden clock, enemies, attacks and cooldowns run twice as fast.'),
     ].join('')
@@ -52,7 +52,7 @@ function chapterText(page: number): string {
   }
   if (page === 2) {
     return [
-      row(illustration('gem', 'Mint XP gem'), 'XP gem', 'Walk within pickup range to gain XP. Elites leave more. When a level opens, the watch freezes.'),
+      row(illustration('gem', 'Mint XP gem'), 'XP gem', `Walk near gems to gain XP. Combat pauses for rewards. Every ${balance.healEveryLevels} levels, you recover ${percent(balance.levelHealFraction)} of maximum HP.`),
       row(illustration('health', 'Coral satchel with a cream cross'), 'Health pack', `Each fallen rat has a ${percent(balance.healthChance)} chance to drop a pack. Collect it to restore ${percent(balance.healthFraction)} of maximum HP, up to full health.`),
       row(illustration('magnet', 'Violet horseshoe magnet'), 'XP magnet', `Collects all XP gems on the map. Each fallen rat has a separate ${percent(balance.magnetChance)} chance to drop one.`),
       row(icon('gem'), 'Choose a reward', 'Click a card or press ' + keys('1') + ', ' + keys('2') + ' or ' + keys('3') + '. Read its exact gain. Extra Projectiles adds one per pick, up to five. Skill upgrades improve area and cooldown together.'),

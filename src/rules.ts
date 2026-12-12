@@ -7,27 +7,31 @@ export const cats = {
   pepper: {name:'Pepper', weapon:'Bell Hammer', basic:'Bell swing', basicText:'Sweeps a heavy bell through nearby rats.', skill:'Bellquake', skillText:'Unleashes a shockwave that pushes rats back.', damage:31, rate:1.55, range:107, cooldown:6.5, hp:128, speed:217, icon:'bell'}
 } as const
 export const rules = {
-  width:3600, height:2600, enemyCap:72, enemyShotCap:74, friendlyShotCap:94,
+  width:3600, height:2600, enemyCap:60, enemyShotCap:74, friendlyShotCap:94,
   skitterTime:48, slingerTime:101, guardTime:180, bellcapTime:300, regentTime:600,
-  wavePeriod:32, waveLength:7, waveIntensity:1.15, bossBudget:.20, recovery:15,
-  dodgeCooldown:2.6, dodgeTime:.19, hurtImmunity:.88
+  wavePeriod:32, waveLength:7, waveIntensity:1.15, bossBudget:.10, recovery:15,
+  dodgeCooldown:2, dodgeTime:.19, hurtImmunity:.88
 }
 export const balance = {
   speedEarly:1.03, speedLate:1.10, rampSeconds:600,
-  budgetPerLevel:.25, hpPerLevel:.15, damagePerLevel:.12,
-  healthChance:0.005, magnetChance:0.005, healthFraction:.20, dropReach:31,
+  budgetPerLevel:.06, hpPerLevel:.04, damagePerLevel:.02, scalingCap:30,
+  bossLevelHPFactor:.5, bossDamageBonusCap:.30,
+  healEveryLevels:5, levelHealFraction:.10,
+  healthChance:0.01, magnetChance:0.005, healthFraction:.20, dropReach:31,
   burnDuration:2, burnInterval:.5, burnFraction:.12,
   lightningChance:.35, lightningFraction:.55, lightningRange:130,
   iceDuration:1.8, iceSlow:.32, poisonDuration:2.5, poisonReduction:.30,
   projectileHitCap:3, starRadius:32, starTargetCap:2, starFallTime:.26,
   showerRadius:265, showerImpact:50, showerCount:12, showerDamage:1.9
 }
-export function difficultyAt(seconds:number, level=1) {
+export function difficultyAt(seconds:number, level=1, boss=false) {
   const progress = clamp(seconds / balance.rampSeconds, 0, 1)
-  const extraLevels = Math.max(0, level - 5)
+  const extraLevels = clamp(level, 5, balance.scalingCap) - 5
+  const hpBonus = balance.hpPerLevel * extraLevels
+  const damageBonus = balance.damagePerLevel * extraLevels
   return {
-    hpMultiplier: (1.05 + 1.10 * progress) * (1 + balance.hpPerLevel * extraLevels),
-    damageMultiplier: (1 + .65 * progress) * (1 + balance.damagePerLevel * extraLevels),
+    hpMultiplier: (1.05 + 1.10 * progress) * (1 + (boss ? hpBonus * balance.bossLevelHPFactor : hpBonus)),
+    damageMultiplier: (1 + .65 * progress) * (1 + (boss ? Math.min(damageBonus, balance.bossDamageBonusCap) : damageBonus)),
     budgetPerSecond: (.85 + 4 * progress) * (1 + balance.budgetPerLevel * extraLevels)
   }
 }
@@ -65,14 +69,14 @@ export function rollRarity(random:()=>number) {
   return 5
 }
 export const effects = {
-  damage:{name:'Moonstone',stat:'Base damage',base:8,unit:'%',icon:'star'},
-  rate:{name:'Quick paws',stat:'Attack rate',base:9,unit:'%',icon:'bolt'},
+  damage:{name:'Moonstone',stat:'Base damage',base:12,unit:'%',icon:'star'},
+  rate:{name:'Quick paws',stat:'Attack rate',base:12,unit:'%',icon:'bolt'},
   speed:{name:'Wind slippers',stat:'Move speed',base:6,unit:'%',icon:'wind'},
-  size:{name:'Swelling charm',stat:'Projectile size',base:18,unit:'%',icon:'orb'},
+  size:{name:'Swelling charm',stat:'Projectile size',base:20,unit:'%',icon:'orb'},
   reach:{name:'Long handle',stat:'Melee reach',base:12,unit:'%',icon:'bell'},
   pickup:{name:'Lodestone',stat:'Pickup radius',base:25,unit:'%',icon:'gem'},
-  maxHP:{name:'Lionheart',stat:'Max HP & current HP',base:12,unit:' HP',icon:'heart'},
-  skill:{name:'Astral dial',stat:'Active skill',base:5,unit:'%',icon:'clock'},
+  maxHP:{name:'Lionheart',stat:'Max HP & current HP',base:18,unit:' HP',icon:'heart'},
+  skill:{name:'Astral dial',stat:'Active skill',base:6,unit:'%',icon:'clock'},
   extra:{name:'Extra Projectiles',stat:'Basic projectile count',base:1,unit:'',icon:'salvo'},
   knock:{name:'Resonant brass',stat:'Melee knockback',base:24,unit:'%',icon:'wave'}
 } as const
