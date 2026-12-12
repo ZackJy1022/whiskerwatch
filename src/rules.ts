@@ -9,17 +9,26 @@ export const cats = {
 export const rules = {
   width:3600, height:2600, enemyCap:72, enemyShotCap:74, friendlyShotCap:94,
   skitterTime:48, slingerTime:101, guardTime:180, bellcapTime:300, regentTime:600,
-  spawnBase:.85, spawnGrowth:.0034, wavePeriod:32, waveLength:7, waveIntensity:1.15, bossBudget:.20, recovery:15,
+  wavePeriod:32, waveLength:7, waveIntensity:1.15, bossBudget:.20, recovery:15,
   dodgeCooldown:2.6, dodgeTime:.19, hurtImmunity:.88
 }
 export const balance = {
-  hpEarly:1.05, hpLate:1.20, speedEarly:1.03, speedLate:1.10, rampSeconds:600,
-  healthChance:.05, magnetChance:.03, healthFraction:.20, dropReach:31,
+  speedEarly:1.03, speedLate:1.10, rampSeconds:600,
+  healthChance:0.005, magnetChance:0.005, healthFraction:.20, dropReach:31,
   burnDuration:2, burnInterval:.5, burnFraction:.12,
   lightningChance:.35, lightningFraction:.55, lightningRange:130,
   iceDuration:1.8, iceSlow:.32, poisonDuration:2.5, poisonReduction:.30,
   projectileHitCap:3, starRadius:32, starTargetCap:2, starFallTime:.26,
   showerRadius:265, showerImpact:50, showerCount:12, showerDamage:1.9
+}
+// Interpolate from the opening watch to the Regent's arrival using simulation seconds.
+export function difficultyAt(seconds:number) {
+  const progress = clamp(seconds / balance.rampSeconds, 0, 1)
+  return {
+    hpMultiplier: 1.05 + 1.10 * progress,
+    damageMultiplier: 1 + .65 * progress,
+    budgetPerSecond: .85 + 4 * progress
+  }
 }
 export const elements = {
   fire:{name:'Fire',icon:'flame',color:'#ffae79',text:`Burn for ${balance.burnDuration}s, dealing ${balance.burnFraction*100}% hit damage every ${balance.burnInterval}s. Hits refresh the strongest burn.`},

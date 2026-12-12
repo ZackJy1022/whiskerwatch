@@ -1,4 +1,4 @@
-import {balance,bonuses,cats,clamp,drawCards,islands,rats,rules,threshold} from './rules'
+import {balance,bonuses,cats,clamp,difficultyAt,drawCards,islands,rats,rules,threshold} from './rules'
 import type {Card,Cat,Element,Rat} from './rules'
 export type Point={x:number,y:number}
 export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'
@@ -108,10 +108,7 @@ export class Game {
       }
       if(!pos)return false
     }
-    const regular=type==='nibbler'||type==='skitter'||type==='slinger'
-    const ramp=clamp(this.time/balance.rampSeconds,0,1)
-    const extraHP=regular?balance.hpEarly+(balance.hpLate-balance.hpEarly)*ramp:1
-    const hp=rats[type].hp*extraHP*(type==='regent'||type==='bellcap'?1:1+this.time*.00068)
+    const hp=rats[type].hp*difficultyAt(this.time).hpMultiplier
     this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
     return true
   }
@@ -132,14 +129,14 @@ export class Game {
     const boss=this.enemies.some(isBoss)
     const wave=this.time>=80&&this.time%rules.wavePeriod<rules.waveLength?1+rules.waveIntensity:1
     const pressure=boss?rules.bossBudget:this.time<this.restUntil?.15:wave
-    this.budget=Math.min(4,this.budget+dt*(rules.spawnBase+this.time*rules.spawnGrowth)*pressure)
+    this.budget=Math.min(4,this.budget+dt*difficultyAt(this.time).budgetPerSecond*pressure)
     if(this.budget<1||this.enemies.length>=rules.enemyCap)return
     const n=this.random(),type=this.time>rules.slingerTime&&n<.14?'slinger':this.time>rules.skitterTime&&n<.38?'skitter':'nibbler'
     if(this.spawn(type))this.budget-=type==='slinger'?2:1
   }
   hurt(amount:number){
     if(this.mode!=='play'||this.immunity>0||this.dash>0)return
-    this.hp=Math.max(0,this.hp-amount);this.immunity=rules.hurtImmunity;this.effect('hurt',this.p,30,.32);this.sound('hurt')
+    this.hp=Math.max(0,this.hp-amount*difficultyAt(this.time).damageMultiplier);this.immunity=rules.hurtImmunity;this.effect('hurt',this.p,30,.32);this.sound('hurt')
     if(this.hp===0){this.mode='defeat';this.sound('defeat');this.keys.clear()}
   }
   deal(e:Enemy,amount:number,color:string){

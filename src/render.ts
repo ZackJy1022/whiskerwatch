@@ -1,9 +1,24 @@
 import {drawPickup} from './pickupArt'
 import {drawCat,drawRat,drawGarden,drawGem} from './art'
 import type {Game,Enemy,Fx} from './game'
-import {rats,clamp} from './rules'
+import {rats,clamp,islands,type Element} from './rules'
 type C=CanvasRenderingContext2D
 const tau=Math.PI*2
+type Ink = {body:string,trail:string,edge:string}
+const attackColors:Record<Element,Ink> = {
+  fire:      {body:'#ec383a',trail:'#aa202d',edge:'#ffb7a0'},
+  lightning: {body:'#f5c126',trail:'#be8c17',edge:'#fff3a8'},
+  ice:       {body:'#78d9fa',trail:'#409ac4',edge:'#ddf9ff'},
+  poison:    {body:'#23593a',trail:'#39774d',edge:'#b0ebac'}
+}
+// Keep the center saturated and outline the same path for contrast on the grass.
+function strokeEffect(c:C,color:string,width:number,ink?:Ink){
+  if(ink){c.strokeStyle=ink.edge;c.lineWidth=width+1.8;c.stroke()}
+  c.strokeStyle=color;c.lineWidth=width;c.stroke()
+}
+function outlineFill(c:C,ink?:Ink){
+  if(ink){c.strokeStyle=ink.edge;c.lineWidth=1.3;c.stroke()}
+}
 function ring(c:C,x:number,y:number,r:number,color:string,width:number){
   c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,tau);c.stroke()
 }
@@ -25,33 +40,36 @@ function telegraph(c:C,e:Enemy){
   }
   c.restore()
 }
-function fx(c:C,f:Fx){
+function fx(c:C,f:Fx,ink?:Ink){
   const t=1-f.life/f.total
   c.save();c.translate(f.x,f.y);c.rotate(f.angle);c.globalAlpha=1-t
   const r=f.r
   if(f.kind==='arc'){
-    c.strokeStyle='#fff1a1';c.lineWidth=2.5;c.beginPath();c.moveTo(0,0)
-    c.lineTo(r*.25,-5);c.lineTo(r*.42,3);c.lineTo(r*.63,-4);c.lineTo(r*.8,2);c.lineTo(r,0);c.stroke()
+    c.beginPath();c.moveTo(0,0)
+    c.lineTo(r*.25,-5);c.lineTo(r*.42,3);c.lineTo(r*.63,-4);c.lineTo(r*.8,2);c.lineTo(r,0)
+    strokeEffect(c,ink?.body??'#fff1a1',2.5,ink)
   }else if(f.kind==='comet'){
-    ring(c,0,0,r*(.28+.72*t),'#bfb5f7',2)
-    for(let i=0;i<4;i++){const a=i*Math.PI/2+.3;c.fillStyle='#ffdfa2';c.beginPath();c.arc(Math.cos(a)*r*t,Math.sin(a)*r*t,2.5,0,tau);c.fill()}
+    c.beginPath();c.arc(0,0,r*(.28+.72*t),0,tau);strokeEffect(c,ink?.body??'#bfb5f7',2,ink)
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+.3;c.fillStyle=ink?.body??'#ffdfa2';c.beginPath();c.arc(Math.cos(a)*r*t,Math.sin(a)*r*t,2.5,0,tau);c.fill();outlineFill(c,ink)}
   }else if(f.kind==='swing'){
     const a=-1.25+t*1.8
-    c.lineWidth=11;c.strokeStyle='#b9efda';c.beginPath();c.arc(0,0,r*.87,a,a+1.2);c.stroke()
-    c.strokeStyle='#fff3bd';c.lineWidth=3;c.beginPath();c.arc(0,0,r*.95,a-.12,a+1.25);c.stroke()
+    c.beginPath();c.arc(0,0,r*.87,a,a+1.2);strokeEffect(c,ink?.body??'#b9efda',11,ink)
+    c.strokeStyle=ink?.edge??'#fff3bd';c.lineWidth=3;c.beginPath();c.arc(0,0,r*.95,a-.12,a+1.25);c.stroke()
   }else if(['bell','meteor','warning','hurt','dodge'].includes(f.kind)){
-    const col=f.kind==='hurt'||f.kind==='warning'?'#ffac61':f.kind==='meteor'?'#b9f9f4':'#9bf2df'
+    const weapon=f.kind==='meteor'||f.kind==='bell'
+    const col=(weapon&&ink)?ink.body:f.kind==='hurt'||f.kind==='warning'?'#ffac61':f.kind==='meteor'?'#b9f9f4':'#9bf2df'
     const rad=Math.max(1,r*(.28+.72*t))
-    ring(c,0,0,rad,col,Math.max(1,(1-t)*7));ring(c,0,0,rad*.82,col,1.5)
-    if(f.kind==='meteor'||f.kind==='bell'){c.fillStyle=col;c.globalAlpha*=.19;c.beginPath();c.arc(0,0,rad,0,tau);c.fill()}
+    c.beginPath();c.arc(0,0,rad,0,tau);strokeEffect(c,col,Math.max(1,(1-t)*7),weapon?ink:undefined)
+    ring(c,0,0,rad*.82,weapon&&ink?ink.edge:col,1.5)
+    if(weapon){c.fillStyle=col;c.globalAlpha*=.19;c.beginPath();c.arc(0,0,rad,0,tau);c.fill()}
   }else{
-    c.strokeStyle=f.kind==='leaf'?'#bbdd8c':f.kind==='dust'?'#ffd68e':'#9ef9e5';c.lineWidth=3
-    for(let i=0;i<5;i++){const a=i*tau/5+t*.4,d=r*(.2+t);c.beginPath();c.moveTo(Math.cos(a)*d,Math.sin(a)*d);c.lineTo(Math.cos(a)*(d+5),Math.sin(a)*(d+5));c.stroke()}
+    const color=ink?.body??(f.kind==='leaf'?'#bbdd8c':f.kind==='dust'?'#ffd68e':'#9ef9e5')
+    for(let i=0;i<5;i++){const a=i*tau/5+t*.4,d=r*(.2+t);c.beginPath();c.moveTo(Math.cos(a)*d,Math.sin(a)*d);c.lineTo(Math.cos(a)*(d+5),Math.sin(a)*(d+5));strokeEffect(c,color,3,ink)}
   }
   c.restore()
 }
-import {islands} from './rules'
 export function render(canvas:HTMLCanvasElement,c:C,g:Game){
+  const ink=g.element?attackColors[g.element]:undefined
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2)
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
   const scale=Math.max(w/1450,h/900,Math.min(w/1200,h/700))
@@ -65,18 +83,20 @@ export function render(canvas:HTMLCanvasElement,c:C,g:Game){
   for(const m of g.impacts){
     if(!visible(m,150))continue
     const falling=Math.min(1,m.timer/(m.kind==='starfall'?.55:.26))
-    const large=m.kind==='starfall',tone=large?'#97e3d3':'#c9b9ed'
-    c.save();c.globalAlpha=large?.85:.67;c.setLineDash([large?7:4,5])
-    ring(c,m.x,m.y,m.r,tone,1.5);c.setLineDash([])
+    const large=m.kind==='starfall',tone=ink?.trail??(large?'#97e3d3':'#c9b9ed')
+    c.save();c.globalAlpha=large?.85:.67
+    // Solid enchanted landing circles stay distinct from dashed amber enemy warnings.
+    if(!ink)c.setLineDash([large?7:4,5])
+    c.beginPath();c.arc(m.x,m.y,m.r,0,tau);strokeEffect(c,tone,1.5,ink);c.setLineDash([])
     if(m.timer<.28||large){
       const x=m.x+falling*(large?58:20),y=m.y-falling*(large?155:65)
-      c.strokeStyle=tone;c.lineWidth=2.2;c.beginPath();c.moveTo(x+5,y-15);c.lineTo(x,y);c.stroke()
-      c.fillStyle=large?'#c8fff0':'#ffe4a2';c.beginPath()
-      for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?2:6;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.fill()
+      c.beginPath();c.moveTo(x+5,y-15);c.lineTo(x,y);strokeEffect(c,tone,2.2,ink)
+      c.fillStyle=ink?.body??(large?'#c8fff0':'#ffe4a2');c.beginPath()
+      for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?2:6;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.fill();outlineFill(c,ink)
     }
     c.restore()
   }
-  for(const f of g.fx)if(visible(f,300))fx(c,f)
+  for(const f of g.fx)if(visible(f,300))fx(c,f,ink)
   for(const e of g.enemies)if(visible(e,450))telegraph(c,e)
   const nodes=g.enemies.filter(e=>e.hp>0&&visible(e)).sort((a,b)=>a.y-b.y)
   const cat=()=>{
@@ -121,8 +141,8 @@ export function render(canvas:HTMLCanvasElement,c:C,g:Game){
       c.fillStyle='#aa583b';c.strokeStyle='#ffdf93';c.lineWidth=2.5;c.beginPath();c.ellipse(0,0,r+1,r,-.2,0,tau);c.fill();c.stroke()
       c.fillStyle='#fff0b1';c.beginPath();c.ellipse(1,-2,2.3,1.6,-.3,0,tau);c.fill()
     }else{
-      c.fillStyle=s.kind==='seed'?'#7ddaaa':'#6ad6ce';c.beginPath();c.moveTo(-r*3.6,0);c.lineTo(0,-r*.8);c.lineTo(r,0);c.lineTo(0,r*.8);c.closePath();c.fill()
-      c.fillStyle=s.kind==='seed'?'#e5ffc4':'#e4fff2';c.beginPath();c.ellipse(0,0,r,r*.61,0,0,tau);c.fill()
+      c.fillStyle=ink?.trail??(s.kind==='seed'?'#7ddaaa':'#6ad6ce');c.beginPath();c.moveTo(-r*3.6,0);c.lineTo(0,-r*.8);c.lineTo(r,0);c.lineTo(0,r*.8);c.closePath();c.fill();outlineFill(c,ink)
+      c.fillStyle=ink?.body??(s.kind==='seed'?'#e5ffc4':'#e4fff2');c.beginPath();c.ellipse(0,0,r,r*.61,0,0,tau);c.fill();outlineFill(c,ink)
     }
     c.restore()
   }

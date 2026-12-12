@@ -8,7 +8,7 @@ import type { Cat, Rat } from './rules'
 const guardians: Cat[] = ['ember', 'mochi', 'pepper', 'lyra']
 const visitors: Rat[] = ['nibbler', 'skitter', 'slinger', 'guard', 'bellcap', 'regent']
 const keys = (label: string) => '<kbd>' + label + '</kbd>'
-const percent = (amount: number) => Math.round(amount * 100) + '%'
+const percent = (amount: number) => Number((amount * 100).toFixed(2)) + '%'
 const illustration = (sprite: string, label: string) =>
   '<canvas data-book-sprite="' + sprite + '" width="64" height="48" role="img" aria-label="' + label + '"></canvas>'
 
