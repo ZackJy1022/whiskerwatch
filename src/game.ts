@@ -1,7 +1,7 @@
-import {balance,bonuses,cats,clamp,difficultyAt,drawCards,islands,rats,rules,threshold} from './rules'
+import {balance,bonuses,cats,clamp,difficultyAt,drawCards,islands,points,rats,rules,threshold} from './rules'
 import type {Card,Cat,Element,Rat} from './rules'
 export type Point={x:number,y:number}
-export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'
+export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'|'finished'
 export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,damageMultiplier:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number}
 type AttackInstance={jumped:boolean}
 type Impact=Point & {kind:'star'|'shower'|'starfall',timer:number,delay:number,r:number,damage:number,instance:AttackInstance}
@@ -21,6 +21,9 @@ export class Game {
   constructor(random=Math.random,sound:(name:string)=>void=()=>{}) {this.random=random;this.sound=sound}
   mode:Mode='select'; cat:Cat='ember'; p={x:1800,y:1300}
   hp=100; xp=0; level=1; kills=0; time=0; stats=bonuses()
+  round=1; score=0; previousTime=0
+  killsByType:Record<Rat,number>={nibbler:0,skitter:0,slinger:0,guard:0,bellcap:0,regent:0}
+  get elapsed(){return this.previousTime+this.time}
   enemies:Enemy[]=[]; shots:Shot[]=[]; gems:Gem[]=[]; fx:Fx[]=[]; cards:Card[]=[]
   element:Element|null=null; speedFactor:1|2=1
   impacts:Impact[]=[]; drops:Pickup[]=[]; numbers:DamageNumber[]=[]
@@ -45,11 +48,29 @@ export class Game {
   }
   get camera(){return {x:clamp(this.p.x-this.vw/2,0,rules.width-this.vw),y:clamp(this.p.y-this.vh/2,0,rules.height-this.vh)}}
   start(cat:Cat){
+    this.resetArena(cat)
+    this.beginRound()
+  }
+  private resetArena(cat:Cat){
     const w=this.vw,h=this.vh
     Object.assign(this,new Game(this.random,this.sound))
-    this.vw=w;this.vh=h;this.cat=cat;this.hp=this.maxHP;this.mode='play'
+    this.vw=w;this.vh=h;this.cat=cat
+  }
+  private beginRound(){
+    this.hp=this.maxHP;this.mode='play'
     this.spawn('nibbler',{x:2100,y:1390});this.spawn('nibbler',{x:1480,y:1130})
     this.sound('start')
+  }
+  continueRound(){
+    if(this.mode!=='victory')return
+    const {cat,level,xp,stats,element,speedFactor,round,elapsed,score,kills,killsByType}=this
+    this.resetArena(cat)
+    Object.assign(this,{level,xp,stats,element,speedFactor,round:round+1,previousTime:elapsed,score,kills,killsByType})
+    this.beginRound()
+    this.announce('Round '+this.round)
+  }
+  finish(){
+    if(this.mode==='pause'||this.mode==='victory')this.mode='finished'
   }
   pause(){if(this.mode==='play'){this.mode='pause';this.keys.clear()}else if(this.mode==='pause')this.mode='play'}
   choose(i:number){
@@ -112,7 +133,7 @@ export class Game {
       }
       if(!pos)return false
     }
-    const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level,isBoss({type}))
+    const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level,isBoss({type}),this.round)
     const hp=rats[type].hp*hpMultiplier
     this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,damageMultiplier,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
     return true
@@ -134,7 +155,7 @@ export class Game {
     const boss=this.enemies.some(isBoss)
     const wave=this.time>=80&&this.time%rules.wavePeriod<rules.waveLength?1+rules.waveIntensity:1
     const pressure=boss?rules.bossBudget:this.time<this.restUntil?.15:wave
-    this.budget=Math.min(4,this.budget+dt*difficultyAt(this.time,this.level).budgetPerSecond*pressure)
+    this.budget=Math.min(4,this.budget+dt*difficultyAt(this.time,this.level,false,this.round).budgetPerSecond*pressure)
     if(this.budget<1||this.enemies.length>=rules.enemyCap)return
     const n=this.random(),type=this.time>rules.slingerTime&&n<.14?'slinger':this.time>rules.skitterTime&&n<.38?'skitter':'nibbler'
     if(this.spawn(type))this.budget-=type==='slinger'?2:1
@@ -155,7 +176,10 @@ export class Game {
       this.numbers.push({x:e.x,y:e.y-rats[e.type].r*1.65-8,enemyId:e.id,value:dealt,born:this.time,life:.64,color})
     }
     if(e.hp>0)return
-    this.kills++;this.gems.push({x:e.x,y:e.y,value:rats[e.type].xp})
+    this.kills++
+    this.killsByType[e.type]++
+    this.score+=points[e.type]
+    this.gems.push({x:e.x,y:e.y,value:rats[e.type].xp})
     if(this.random()<balance.healthChance)this.drops.push({x:e.x-7,y:e.y,kind:'health'})
     if(this.random()<balance.magnetChance)this.drops.push({x:e.x+7,y:e.y,kind:'magnet'})
     if(isBoss(e)||e.type==='guard'){this.restUntil=this.time+rules.recovery;this.announce(rats[e.type].name+' defeated')}
@@ -305,9 +329,11 @@ export class Game {
     if(e.type==='skitter'&&d>78)heading+=Math.sin(e.id)*.68
     if(e.type==='slinger'&&d<227)heading+=Math.PI
     const regular=e.type==='nibbler'||e.type==='skitter'||e.type==='slinger'
-    const ramp=clamp(this.time/balance.rampSeconds,0,1)
+    const ramp=clamp(this.elapsed/balance.rampSeconds,0,1)
     const boost=regular?balance.speedEarly+(balance.speedLate-balance.speedEarly)*ramp:1
-    if(e.type!=='slinger'||d>318||d<227)this.walk(e,heading,spec.speed*(1+Math.min(.26,this.time*.00043))*boost*slow,dt)
+    // Keep the warning windows intact while later rounds close the gap faster.
+    const pursuit=1+.8*(1-.78**(this.round-1))
+    if(e.type!=='slinger'||d>318||d<227)this.walk(e,heading,spec.speed*(1+Math.min(.26,this.elapsed*.00043))*boost*slow*pursuit,dt)
     if(d<spec.r+14)this.hurt(spec.damage*dealt)
     const attackRange=e.type==='slinger'?363:e.type==='guard'?290:e.type==='regent'?450:e.type==='bellcap'?(e.pattern%2===0&&e.wait> -2.8?145:410):0
     if(d<=attackRange&&e.wait<=0){e.state='aim';e.angle=a;e.face=a;e.pattern++;e.timer=e.type==='slinger'?.92:1.12}

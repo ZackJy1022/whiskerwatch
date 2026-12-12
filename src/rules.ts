@@ -24,15 +24,22 @@ export const balance = {
   projectileHitCap:3, starRadius:32, starTargetCap:2, starFallTime:.26,
   showerRadius:265, showerImpact:50, showerCount:12, showerDamage:1.9
 }
-export function difficultyAt(seconds:number, level=1, boss=false) {
-  const progress = clamp(seconds / balance.rampSeconds, 0, 1)
+export function difficultyAt(seconds:number, level=1, boss=false, round=1) {
+  const clears = round - 1
+  const phase = clamp(seconds / balance.rampSeconds, 0, 1)
+  const progress = clears ? 1 : phase
+  // Later watches open above the last boss's difficulty and keep ramping until dawn.
+  const challenge = clears ? clears + .5 * phase : 0
   const extraLevels = clamp(level, 5, balance.scalingCap) - 5
   const hpBonus = balance.hpPerLevel * extraLevels
   const damageBonus = balance.damagePerLevel * extraLevels
+  const levelHP = boss ? hpBonus * balance.bossLevelHPFactor : hpBonus
+  const levelDamage = boss ? Math.min(damageBonus, balance.bossDamageBonusCap) : damageBonus
+  const roundHP = 2.45 ** challenge * (boss ? 1 + .85 * clears : 1)
   return {
-    hpMultiplier: (1.05 + 1.10 * progress) * (1 + (boss ? hpBonus * balance.bossLevelHPFactor : hpBonus)),
-    damageMultiplier: (1 + .65 * progress) * (1 + (boss ? Math.min(damageBonus, balance.bossDamageBonusCap) : damageBonus)),
-    budgetPerSecond: (.85 + 4 * progress) * (1 + balance.budgetPerLevel * extraLevels)
+    hpMultiplier: (1.05 + 1.10 * progress) * (1 + levelHP) * roundHP,
+    damageMultiplier: (1 + .65 * progress) * (1 + levelDamage) * 1.8 ** challenge,
+    budgetPerSecond: (.85 + 4 * progress) * (1 + balance.budgetPerLevel * extraLevels) * (1 + .15 * clears)
   }
 }
 export const elements = {
@@ -47,6 +54,9 @@ export const islands = [
   {x:600,y:570,r:78},{x:1310,y:1060,r:72},{x:2210,y:1030,r:62},{x:2960,y:710,r:100},
   {x:760,y:1740,r:91},{x:1360,y:2040,r:65},{x:2240,y:1570,r:84},{x:2940,y:2060,r:78}
 ]
+export const points:Record<Rat,number> = {
+  nibbler:10, skitter:15, slinger:25, guard:150, bellcap:1000, regent:5000
+}
 export const rats = {
   nibbler:{name:'Nibbler',hp:15,speed:62,r:14,damage:8,xp:3},
   skitter:{name:'Skitter',hp:11,speed:113,r:12,damage:7,xp:3},

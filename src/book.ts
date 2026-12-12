@@ -20,11 +20,11 @@ const elements = [
 ] as const
 
 const chapters = [
-  { title: 'The first watch', plate: 'The garden patrol', caption: 'Keep moving while your weapon attacks the nearest rat in range.', note: 'Stay on watch until the Rat Regent arrives around 10:00. Defeat the Regent to save the garden.' },
+  { title: 'The first watch', plate: 'The garden patrol', caption: 'Keep moving while your weapon attacks the nearest rat in range.', note: 'Defeat the Regent at 10:00 to clear a round. Keep your build for a harder round or end your watch to post your score.' },
   { title: 'Meet the guardians', plate: 'Four garden guardians', caption: 'Each guardian carries a different weapon and an active skill.', note: 'Flying bolts and seeds can hit three different rats each. Bell swings and star impacts have their own areas of effect.' },
   { title: 'Gems and supplies', plate: 'From rat to reward', caption: 'Defeat a rat, collect its mint gem, then choose a reward when your XP bar fills.', note: 'Gems stay where they fall. Circle the horde and return when the route is clear.' },
   { title: 'The fifth level', plate: 'Weapon enchantments', caption: 'At level 5, give your basic attack and active skill one element for the rest of the watch.', note: 'Choose an enchantment with a click or the 1–4 keys, then take the usual three-card reward. Extra levels wait in order.' },
-  { title: 'Reading the rats', plate: 'Inside a charge lane', caption: 'Leave the amber lane before the charge. Attack while the guard recovers.', note: 'Short dashes grant brief invulnerability. Save a ready dodge for an amber warning you cannot walk clear of.' },
+  { title: 'Reading the rats', plate: 'Inside a charge lane', caption: 'Leave the amber lane before the charge. Attack while the guard recovers.', note: 'Every rat you defeat adds points across rounds. Open the Leaderboard to see the point values and player rankings.' },
 ] as const
 export const bookPages = chapters.length
 

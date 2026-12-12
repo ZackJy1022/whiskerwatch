@@ -4,6 +4,7 @@ import {cats,rats,clock,threshold,rarities,effects,elements,elementOrder} from '
 import type {Cat,Effect} from './rules'
 import {render} from './render'
 import {icon} from './icons'
+import {boardHTML,formatScore,loadBoard,scoreForm,startScoring,submitScore,type Placement} from './leaderboard'
 import {playSound,soundOn,toggleSound,unlock} from './audio'
 
 export const game=new Game(Math.random,playSound)
@@ -15,7 +16,7 @@ const art=(cat:Cat)=>`./art/${cat}.webp`
 const controls=`<span>${keys('W A S D')}<i>/</i>${keys('↑ ← ↓ →')} Move</span><span>${keys('E')} Skill</span><span>${keys('Space')} Dodge</span><span>${keys('Esc')} Pause</span>`
 root.innerHTML=`
 <section id="selection" class="scene">
-  <header class="topbar"><div class="brand"><b>${icon('crest')}</b>Whiskerwatch</div><nav><button data-act="guide">${icon('book')}<span>How to Play</span></button><span class="navrule"></span><button data-act="sound" class="soundBtn"></button></nav></header>
+  <header class="topbar"><div class="brand"><b>${icon('crest')}</b>Whiskerwatch</div><nav><button data-act="board" aria-label="Leaderboard">${icon('trophy')}<span>Leaderboard</span></button><button data-act="guide">${icon('book')}<span>How to Play</span></button><span class="navrule"></span><button data-act="sound" class="soundBtn"></button></nav></header>
   <div class="select-body">
     <div class="intro"><div class="eyebrow location"><i></i>${icon('moon')} Moonlit garden<i></i></div><h1>Choose your guardian</h1><p>Keep watch over the garden. Defeat the Rat Regent at dawn.</p></div>
     <div class="roster" aria-label="Choose your cat" role="group"></div>
@@ -26,7 +27,7 @@ root.innerHTML=`
 <section id="arena" hidden aria-label="Moonlit garden arena">
   <canvas id="world" aria-label="Whiskerwatch game arena"></canvas>
   <div class="hud"><div class="vitals"><img id="avatar" alt=""><div><div class="hudname"><strong id="catName"></strong><span id="level"></span></div><div class="meter hp"><i></i><small></small></div><div class="meter xp"><i></i></div><div class="xptext"></div></div></div>
-  <div class="time"><b>${icon('clock')} <span id="timer"></span></b><span id="killCount"></span></div>
+  <div class="time"><span id="round"></span><b>${icon('clock')} <span id="timer"></span></b><span id="killCount"></span><b class="score">${icon('trophy')} <span id="score"></span></b></div>
   <div class="hud-tools"><button data-act="stats">Stats</button><button data-act="speed" id="speedToggle" aria-label="Game speed">1×</button><button data-act="pause" class="pauseBtn" aria-label="Pause game">${icon('pause')}</button></div></div>
   <div id="boss"></div><div id="notice" aria-live="polite"></div>
   <div class="actionhud"><div id="weaponSlot"></div><button data-act="active" id="skillSlot"></button><button data-act="dodge" id="dodgeSlot"></button></div>
@@ -35,6 +36,8 @@ root.innerHTML=`
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!
 const canvas=$<HTMLCanvasElement>('#world'),ctx=canvas.getContext('2d',{alpha:false})!
 let selected:Cat='ember',guide=false,statsOpen=false,bookPage=0,showing='',lastHUD='',lastFocus:HTMLElement|null=null
+let boardPage=new URLSearchParams(location.search).has('leaderboard')?0:-1
+let posted:Placement|undefined
 function soundLabel(){for(const b of root.querySelectorAll<HTMLButtonElement>('.soundBtn')){b.innerHTML=icon(soundOn()?'sound':'mute')+`<span>Sound ${soundOn()?'on':'off'}</span>`;b.setAttribute('aria-pressed',String(soundOn()))}}
 function roster(){
   $('.roster').innerHTML=lineup.map((id,i)=>{
@@ -49,7 +52,7 @@ function roster(){
   }).join('')
 }
 function pick(id:Cat){selected=id;roster();playSound('choose');$<HTMLButtonElement>(`[data-cat="${id}"]`).focus({preventScroll:true})}
-function start(){guide=false;statsOpen=false;unlock();game.start(selected);showing='';lastHUD='';sync()}
+function start(){guide=false;statsOpen=false;unlock();game.start(selected);startScoring(selected);showing='';lastHUD='';sync()}
 function returnHome(){guide=false;statsOpen=false;game.mode='select';game.keys.clear();showing='';sync();$<HTMLButtonElement>('.begin').focus({preventScroll:true})}
 function button(act:string,label:string,primary=false){return `<button class="${primary?'primary':'secondary'}" data-act="${act}">${label}</button>`}
 function statsHTML(){
@@ -79,9 +82,14 @@ function closeModal(){
 }
 function sync(){
   const mode=game.mode,home=mode==='select';$('#selection').hidden=!home;$('#arena').hidden=home
-  const state=guide?'book'+bookPage:statsOpen?'stats':mode==='upgrade'?mode+game.level:mode
+  const state=boardPage>=0?'board'+boardPage:guide?'book'+bookPage:statsOpen?'stats':mode==='upgrade'?mode+game.level:mode
   if(state===showing)return
   showing=state
+  if(boardPage>=0){
+    modal(boardHTML(),'board')
+    void loadBoard(boardPage,posted)
+    return
+  }
   if(guide){modal(bookHTML(bookPage),'guide tutorial');paintBook(bookPage,home?selected:game.cat);return}
   if(statsOpen){modal(statsHTML(),'stats-dialog');return}
   if(home||mode==='play'){closeModal();return}
@@ -109,16 +117,24 @@ function sync(){
     }).join('')
     modal(`<div class="eyebrow">Level ${game.level}</div><h2 id="dialogTitle">Choose an upgrade</h2><p class="dialog-lead">The garden waits while you choose.</p><div class="upgrades">${cards}</div>`,'levelup')
   }else if(mode==='pause'){
-    modal(`<div class="medal">${icon('moon')}</div><h2 id="dialogTitle">Watch paused</h2><p class="dialog-lead">${game.spec.name} · Level ${game.level} · ${clock(game.time)}</p><div class="menu-actions">${button('pause','Resume watch',true)}${button('guide','How to Play')}${button('stats','Stats')}<button class="secondary soundBtn" data-act="sound"></button>${button('restart','Restart watch')}${button('home','Guardian selection')}</div>`,'compact')
+    modal(`<div class="medal">${icon('moon')}</div><h2 id="dialogTitle">Watch paused</h2><p class="dialog-lead">${game.spec.name} · Round ${game.round} · Level ${game.level} · ${clock(game.time)}</p><div class="menu-actions">${button('pause','Resume watch',true)}${button('guide','How to Play')}${button('stats','Stats')}<button class="secondary soundBtn" data-act="sound"></button>${button('restart','Restart watch')}${button('finish','End watch & view score')}</div>`,'compact')
   }else{
-    const won=mode==='victory'
-    modal(`<div class="medal">${icon(won?'star':'moon')}</div><div class="eyebrow">${won?'Victory':'Defeat'}</div><h2 id="dialogTitle">${won?'The garden is safe':'The watch has ended'}</h2><p class="dialog-lead">${won?'The Rat Regent has fallen. Dawn returns to the garden.':game.spec.name+' held the garden for '+clock(game.time)+'.'}</p>
-    <div class="results">${[['Time survived',clock(game.time)],['Level',game.level],['Rats defeated',game.kills]].map(r=>`<div><strong>${r[1]}</strong><small>${r[0]}</small></div>`).join('')}</div><div class="menu-actions">${button('restart','Watch again',true)}${button('home','Guardian selection')}</div>`,'result')
+    const cleared=mode==='victory'
+    const title=cleared?`Round ${game.round} clear!`:mode==='defeat'?'The garden fell':'Watch complete'
+    const summary=[['Total time',clock(game.elapsed)],['Level',game.level],['Rats defeated',formatScore(game.kills)]]
+    const actions=cleared?
+      `<p class="dialog-lead">Keep your upgrades, XP and score. Start at full health against stronger, faster rats.</p>
+      <div class="menu-actions">${button('continue','Continue to round '+(game.round+1),true)}${button('finish','End watch & view score')}</div>`:
+      `${scoreForm()}<div class="menu-actions">${button('board','Leaderboard')}${button('restart','Watch again')}${button('home','Guardian selection')}</div>`
+    modal(`<div class="medal">${icon(cleared?'star':'trophy')}</div>
+      <div class="eyebrow">${game.spec.name} · Round ${game.round}</div><h2 id="dialogTitle">${title}</h2>
+      <div class="final-score">${formatScore(game.score)} points</div>
+      <div class="results">${summary.map(([name,value])=>`<div><strong>${value}</strong><small>${name}</small></div>`).join('')}</div>${actions}`,'result')
   }
 }
 function hud(){
   const g=game,s=g.spec
-  const stamp=[g.speedFactor,g.cat,g.hp,g.maxHP,g.level,g.xp,Math.floor(g.time),g.kills,Math.ceil(g.skillCD*10),Math.ceil(g.dodgeCD*10),g.noticeTTL>0?g.notice:'',g.enemies.find(e=>e.type==='regent'||e.type==='bellcap')?.hp].join('|')
+  const stamp=[g.round,g.speedFactor,g.cat,g.hp,g.maxHP,g.level,g.xp,Math.floor(g.time),g.kills,Math.ceil(g.skillCD*10),Math.ceil(g.dodgeCD*10),g.noticeTTL>0?g.notice:'',g.enemies.find(e=>e.type==='regent'||e.type==='bellcap')?.hp].join('|')
   if(stamp===lastHUD)return
   lastHUD=stamp
   const img=$<HTMLImageElement>('#avatar');if(img.getAttribute('src')!==art(g.cat))img.src=art(g.cat)
@@ -127,6 +143,8 @@ function hud(){
   $('.xp i').style.width=100*g.xp/threshold(g.level)+'%';$('.xptext').textContent='XP  '+g.xp+' / '+threshold(g.level)
   $('#speedToggle').textContent=g.speedFactor+'×';$('#speedToggle').setAttribute('aria-label','Game speed '+g.speedFactor+'×, toggle speed');$('#speedToggle').setAttribute('aria-pressed',String(g.speedFactor===2))
   $('#timer').textContent=clock(g.time);$('#killCount').innerHTML=icon('rat')+' '+g.kills
+  $('#round').textContent='Round '+g.round
+  $('#score').textContent=formatScore(g.score)
   $('#notice').textContent=g.noticeTTL>0?g.notice:''
   const slot=(ico:string,label:string,status:string,shortcut:string)=>`${icon(ico)}<span><b>${label}</b><small>${status}</small></span>${shortcut?keys(shortcut):''}`
   $('#weaponSlot').innerHTML=slot(s.icon,s.weapon,'Auto attack','')
@@ -136,6 +154,26 @@ function hud(){
   const boss=g.enemies.find(e=>e.hp>0&&(e.type==='regent'||e.type==='bellcap'))
   $('#boss').innerHTML=boss?`<small>${rats[boss.type].name}</small><div><i style="width:${100*boss.hp/boss.maxHP}%"></i></div>`:''
 }
+root.addEventListener('input',e=>{
+  if(e.target instanceof HTMLInputElement&&e.target.id==='nickname')$('#postScore p').textContent=''
+})
+root.addEventListener('submit',async e=>{
+  e.preventDefault()
+  const form=e.target as HTMLFormElement
+  if(form.id!=='postScore')return
+  const placement=await submitScore(form,game)
+  if(!placement||!form.isConnected)return
+  boardPage=Math.floor((placement.rank-1)/10)
+  posted=placement
+  sync()
+})
+function closePanel(){
+  guide=false
+  statsOpen=false
+  boardPage=-1
+  posted=undefined
+  sync()
+}
 root.addEventListener('click',e=>{
   const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button');if(!b)return
   unlock()
@@ -144,13 +182,19 @@ root.addEventListener('click',e=>{
   if(b.dataset.choice!==undefined){game.choose(+b.dataset.choice);sync();return}
   switch(b.dataset.act){
     case 'start':case 'restart':start();break
+    case 'continue':game.continueRound();sync();break
+    case 'finish':game.finish();sync();break
+    case 'board':boardPage=0;sync();break
+    case 'prev':boardPage=Math.max(0,boardPage-1);sync();break
+    case 'next':boardPage++;sync();break
+    case 'retry':showing='';sync();break
     case 'sound':toggleSound();soundLabel();break
     case 'guide':guide=true;bookPage=0;sync();break
     case 'book-prev':bookPage=Math.max(0,bookPage-1);sync();break
     case 'book-next':bookPage=Math.min(bookPages-1,bookPage+1);sync();break
     case 'stats':if(game.mode==='play')game.pause();statsOpen=true;sync();break
     case 'speed':if(game.mode==='play')game.speedFactor=game.speedFactor===1?2:1;hud();break
-    case 'close':guide=false;statsOpen=false;sync();break
+    case 'close':closePanel();break
     case 'pause':game.pause();sync();break
     case 'home':returnHome();break
     case 'active':game.active();break
@@ -161,13 +205,13 @@ document.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(),mode=game.mode
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(!$('#veil').hidden&&k==='tab'){
-    const focusables=Array.from($('#dialog').querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
-    const i=focusables.indexOf(document.activeElement as HTMLButtonElement)
+    const focusables=Array.from($('#dialog').querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),summary,a[href]'))
+    const i=focusables.indexOf(document.activeElement as HTMLElement)
     if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===focusables.length-1)){e.preventDefault();focusables[e.shiftKey?focusables.length-1:0]?.focus()}
     return
   }
-  if(guide||statsOpen){
-    if(k==='escape'){e.preventDefault();guide=false;statsOpen=false;sync()}
+  if(guide||statsOpen||boardPage>=0){
+    if(k==='escape'){e.preventDefault();closePanel()}
     else if(guide&&(k==='arrowleft'||k==='arrowright')){e.preventDefault();bookPage=Math.max(0,Math.min(bookPages-1,bookPage+(k==='arrowleft'?-1:1)));sync()}
     return
   }
