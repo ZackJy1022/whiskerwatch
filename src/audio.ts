@@ -6,6 +6,7 @@ export function unlock(){try{audio??=new AudioContext();if(audio.state==='suspen
 export function toggleSound(){enabled=!enabled;try{localStorage.setItem('whiskerwatch.sound',enabled?'on':'off')}catch{};if(enabled){unlock();playSound('choose')}}
 const notes:Record<string,[number,number,OscillatorType,number]>={
   ember:[680,1140,'sine',.13],mochi:[570,230,'triangle',.065],pepper:[190,112,'triangle',.20],
+  lyra:[1040,645,'sine',.18],'Meteor Shower':[660,1400,'triangle',.36],
   Starfall:[940,220,'sine',.46],Seedstorm:[290,890,'triangle',.23],Bellquake:[290,73,'sine',.67],
   gem:[1120,1430,'sine',.065],hurt:[110,54,'sawtooth',.13],dodge:[260,610,'triangle',.11],
   level:[520,1040,'sine',.32],choose:[650,940,'sine',.12],start:[350,700,'sine',.38],

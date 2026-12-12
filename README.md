@@ -1,6 +1,6 @@
 # Whiskerwatch
 
-Choose Ember, Mochi, or Pepper and defend the Moonlit Garden. The Rat Regent arrives ten minutes into each watch. Defeat the Regent to win.
+Choose Ember, Mochi, Pepper, or Lyra the Star Mage and defend the Moonlit Garden. The Rat Regent arrives ten minutes into each watch. Defeat the Regent to win.
 
 ## Play locally
 
@@ -27,8 +27,12 @@ Open the local address printed by Vite. Run `npm run build` to check the TypeScr
 | Dodge | Space |
 | Pause or resume | Escape |
 | Claim an upgrade | Click a card or press 1, 2, or 3 |
+| Enchant at level 5 | Click an element or press 1–4 |
+| Change simulation speed | Click 1× or 2× in the HUD |
+| Read How to Play | Open the book from the main menu or pause menu. Use the page buttons or arrow keys |
+| View guardian stats | Click Stats in the HUD or pause menu |
 
-Walk near mint gems to collect XP. Time and combat freeze for every upgrade choice. The field guide explains each weapon's fallback aim and the warnings for elite and boss attacks.
+Walk near mint gems to collect XP. At level 5, choose an element before taking the ordinary reward. Each level earned from excess XP gets its own choice. Combat stays paused throughout. Health packs restore 20% of maximum HP. XP magnets collect the gems inside the current view.
 
 ## GitHub Pages
 
@@ -36,4 +40,4 @@ The included Pages workflow builds the game from source on pushes to `main`. Sel
 
 ## Game settings
 
-`src/rules.ts` defines the arena, weapons, enemy stats, spawn budget, encounter times, upgrade pool, caps, and rarity rolls. Percentage upgrades add to base stats. Pierce uses a discrete gain table of 1, 1, 2, 2, 3, and 4 targets across the six tiers. Healing and capped bonuses show the actual amount available on the card.
+`src/rules.ts` defines weapons, enemy scaling, pickups, elemental effects, and reward rolls. Bolts and seeds can each hit three distinct rats. Extra Projectiles adds one basic shot or falling star per pick, up to five bonus stacks. Astral Dial reduces cooldown and increases skill area together. Percentage rewards add to base stats.

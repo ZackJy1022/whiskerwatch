@@ -1,10 +1,14 @@
-import {bonuses,cats,clamp,drawCards,islands,rats,rules,threshold} from './rules'
-import type {Card,Cat,Rat} from './rules'
+import {balance,bonuses,cats,clamp,drawCards,islands,rats,rules,threshold} from './rules'
+import type {Card,Cat,Element,Rat} from './rules'
 export type Point={x:number,y:number}
-export type Mode='select'|'play'|'upgrade'|'pause'|'defeat'|'victory'
-export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number}
-export type Shot=Point & {vx:number,vy:number,r:number,life:number,damage:number,pierce:number,hits:Set<number>,kind:'bolt'|'seed'|'pebble',target:number}
-export type Fx=Point & {kind:'spark'|'leaf'|'dust'|'bell'|'swing'|'meteor'|'warning'|'star'|'dodge'|'hurt',life:number,total:number,r:number,angle:number}
+export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'
+export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number}
+type AttackInstance={jumped:boolean}
+type Impact=Point & {kind:'star'|'shower'|'starfall',timer:number,delay:number,r:number,damage:number,instance:AttackInstance}
+type Pickup=Point & {kind:'health'|'magnet'}
+type DamageNumber=Point & {enemyId:number,value:number,born:number,life:number,color:string}
+export type Shot=Point & {vx:number,vy:number,r:number,life:number,damage:number,instance:AttackInstance,hits:Set<number>,kind:'bolt'|'seed'|'pebble',target:number,owner?:Enemy,weakAtLaunch:boolean}
+export type Fx=Point & {kind:'spark'|'leaf'|'dust'|'bell'|'swing'|'meteor'|'warning'|'star'|'dodge'|'hurt'|'arc'|'comet',life:number,total:number,r:number,angle:number}
 export type Gem=Point & {value:number}
 const angleTo=(a:Point,b:Point)=>Math.atan2(b.y-a.y,b.x-a.x)
 const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.y-a.y)
@@ -18,15 +22,27 @@ export class Game {
   mode:Mode='select'; cat:Cat='ember'; p={x:1800,y:1300}
   hp=100; xp=0; level=1; kills=0; time=0; stats=bonuses()
   enemies:Enemy[]=[]; shots:Shot[]=[]; gems:Gem[]=[]; fx:Fx[]=[]; cards:Card[]=[]
+  element:Element|null=null; speedFactor:1|2=1
+  impacts:Impact[]=[]; drops:Pickup[]=[]; numbers:DamageNumber[]=[]
   vw=1200; vh=700; keys=new Set<string>()
   aim=0; moveAngle=0; moving=false; stride=0; attackPulse=0; autoCD=0; skillCD=0; dodgeCD=0; dash=0; immunity=0
   budget=0; nextId=0; nextGuard=rules.guardTime; bellSpawned=false; regentSpawned=false; restUntil=0
-  notice=''; noticeTTL=0; marker:(Point & {timer:number,r:number,damage:number})|null=null
+  notice=''; noticeTTL=0
   get spec(){return cats[this.cat]}
   get maxHP(){return this.spec.hp+this.stats.maxHP}
   get damage(){return this.spec.damage*(1+this.stats.damage/100)}
   get range(){return this.spec.range*(this.cat==='pepper'?1+this.stats.reach/100:1)}
-  get skillDelay(){return this.spec.cooldown*(1-this.stats.cooldown/100)}
+  get attackRate(){return this.spec.rate*(1+this.stats.rate/100)}
+  get moveSpeed(){return this.spec.speed*(1+this.stats.speed/100)}
+  get pickupRadius(){return 65*(1+this.stats.pickup/100)}
+  get projectileCount(){return this.cat==='pepper'?0:1+this.stats.extra}
+  get skillDelay(){return this.spec.cooldown*(1-this.stats.skill/100)}
+  get areaMultiplier(){return 1+this.stats.skill*2/100}
+  get skillExtent(){
+    if(this.cat==='mochi')return 1.28*this.areaMultiplier
+    const radius=this.cat==='lyra'?balance.showerRadius:this.cat==='pepper'?205*(1+this.stats.reach/100):127*(1+this.stats.size/300)
+    return radius*Math.sqrt(this.areaMultiplier)
+  }
   get camera(){return {x:clamp(this.p.x-this.vw/2,0,rules.width-this.vw),y:clamp(this.p.y-this.vh/2,0,rules.height-this.vh)}}
   start(cat:Cat){
     const w=this.vw,h=this.vh
@@ -39,14 +55,26 @@ export class Game {
   choose(i:number){
     if(this.mode!=='upgrade'||!this.cards[i])return
     const {id,gain}=this.cards[i]
-    if(id!=='heal')this.stats[id]+=gain
-    if(id==='maxHP'||id==='heal')this.hp=Math.min(this.maxHP,this.hp+gain)
+    const oldDelay=this.skillDelay
+    this.stats[id]+=gain
+    if(id==='skill')this.skillCD*=this.skillDelay/oldDelay
+    if(id==='maxHP')this.hp=Math.min(this.maxHP,this.hp+gain)
     this.cards=[];this.mode='play';this.sound('choose');this.checkLevel()
   }
   checkLevel(){
     if(this.mode!=='play'||this.xp<threshold(this.level))return
-    this.xp-=threshold(this.level++);this.cards=drawCards(this.cat,this.stats,this.maxHP-this.hp,this.random)
-    this.mode='upgrade';this.keys.clear();this.sound('level')
+    this.xp-=threshold(this.level++)
+    this.keys.clear();this.sound('level')
+    if(this.level===5&&!this.element){this.mode='enchant';return}
+    this.offerReward()
+  }
+  offerReward(){
+    this.cards=drawCards(this.cat,this.stats,this.random)
+    this.mode='upgrade'
+  }
+  enchant(element:Element){
+    if(this.mode!=='enchant'||this.element)return
+    this.element=element;this.sound('choose');this.offerReward()
   }
   effect(kind:Fx['kind'],p:Point,r:number,life:number,angle=0){
     if(this.fx.length<220)this.fx.push({...p,kind,r,life,total:life,angle})
@@ -80,8 +108,11 @@ export class Game {
       }
       if(!pos)return false
     }
-    const hp=rats[type].hp*(type==='regent'||type==='bellcap'?1:1+this.time*.00068)
-    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0})
+    const regular=type==='nibbler'||type==='skitter'||type==='slinger'
+    const ramp=clamp(this.time/balance.rampSeconds,0,1)
+    const extraHP=regular?balance.hpEarly+(balance.hpLate-balance.hpEarly)*ramp:1
+    const hp=rats[type].hp*extraHP*(type==='regent'||type==='bellcap'?1:1+this.time*.00068)
+    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
     return true
   }
   announce(text:string){this.notice=text;this.noticeTTL=3.5}
@@ -111,39 +142,94 @@ export class Game {
     this.hp=Math.max(0,this.hp-amount);this.immunity=rules.hurtImmunity;this.effect('hurt',this.p,30,.32);this.sound('hurt')
     if(this.hp===0){this.mode='defeat';this.sound('defeat');this.keys.clear()}
   }
-  hit(e:Enemy,damage:number,knock=0){
+  deal(e:Enemy,amount:number,color:string){
     if(e.hp<=0||this.mode!=='play')return
-    e.hp-=damage;e.flash=.13
-    this.effect(this.cat==='mochi'?'leaf':this.cat==='pepper'?'dust':'spark',e,15,.23,this.aim)
-    if(knock&&!isBoss(e)){const a=angleTo(this.p,e);this.move(e,Math.cos(a)*knock,Math.sin(a)*knock,rats[e.type].r)}
+    const dealt=Math.min(amount,e.hp)
+    e.hp=Math.max(0,e.hp-dealt);e.flash=.13
+    const recent=this.numbers.find(n=>n.enemyId===e.id&&n.color===color&&this.time-n.born<.18)
+    if(recent){recent.value+=dealt;recent.life=.64}
+    else{
+      if(this.numbers.length>=28)this.numbers.shift()
+      this.numbers.push({x:e.x,y:e.y-rats[e.type].r*1.65-8,enemyId:e.id,value:dealt,born:this.time,life:.64,color})
+    }
     if(e.hp>0)return
     this.kills++;this.gems.push({x:e.x,y:e.y,value:rats[e.type].xp})
+    if(this.random()<balance.healthChance)this.drops.push({x:e.x-7,y:e.y,kind:'health'})
+    if(this.random()<balance.magnetChance)this.drops.push({x:e.x+7,y:e.y,kind:'magnet'})
     if(isBoss(e)||e.type==='guard'){this.restUntil=this.time+rules.recovery;this.announce(rats[e.type].name+' defeated')}
     if(e.type==='regent'){this.mode='victory';this.keys.clear();this.sound('victory')}
+  }
+  hit(e:Enemy,damage:number,knock=0,instance:AttackInstance={jumped:false}){
+    if(e.hp<=0||this.mode!=='play')return
+    this.effect(this.cat==='mochi'?'leaf':this.cat==='pepper'?'dust':'spark',e,15,.23,this.aim)
+    this.deal(e,damage,'#fff0cb')
+    if(this.element==='lightning'&&!instance.jumped&&this.random()<balance.lightningChance){
+      const other=this.enemies.filter(t=>t!==e&&t.hp>0&&distance(e,t)<=balance.lightningRange).sort((a,b)=>distance(e,a)-distance(e,b))[0]
+      if(other){
+        instance.jumped=true;this.effect('arc',e,distance(e,other),.2,angleTo(e,other))
+        this.deal(other,damage*balance.lightningFraction,'#ffe688')
+      }
+    }
+    if(e.hp<=0)return
+    if(this.element==='fire'){
+      const burning=e.burnUntil>this.time
+      if(!burning)e.burnNext=this.time+balance.burnInterval
+      e.burnPower=Math.max(burning?e.burnPower:0,damage*balance.burnFraction)
+      e.burnUntil=this.time+balance.burnDuration
+    }else if(this.element==='ice')e.chillUntil=this.time+balance.iceDuration
+    else if(this.element==='poison')e.weakUntil=this.time+balance.poisonDuration
+    if(knock&&!isBoss(e)){const a=angleTo(this.p,e);this.move(e,Math.cos(a)*knock,Math.sin(a)*knock,rats[e.type].r)}
   }
   aimTarget(range:number){
     let nearest:Enemy|undefined
     for(const e of this.enemies){const d=distance(this.p,e);if(e.hp>0&&d<range){range=d;nearest=e}}
     return nearest
   }
-  shoot(p:Point,a:number,speed:number,kind:Shot['kind'],damage:number,pierce:number,r:number,life:number,target=-1){
+  shoot(p:Point,a:number,speed:number,kind:Shot['kind'],damage:number,r:number,life:number,target=-1,instance:AttackInstance={jumped:false},owner?:Enemy){
     const hostile=kind==='pebble'
     if(this.shots.reduce((n,s)=>n+Number((s.kind==='pebble')===hostile),0)>=(hostile?rules.enemyShotCap:rules.friendlyShotCap))return
-    this.shots.push({...p,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r,kind,damage,pierce,hits:new Set(),life,target})
+    this.shots.push({...p,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r,kind,damage,instance,hits:new Set(),life,target,owner,weakAtLaunch:Boolean(owner&&owner.weakUntil>this.time)})
   }
   attack(){
     const target=this.aimTarget(this.range);if(!target)return
     this.aim=angleTo(this.p,target);this.attackPulse=1;this.sound(this.cat)
-    this.autoCD=1/(this.spec.rate*(1+this.stats.rate/100))
+    this.autoCD=1/this.attackRate
+    const instance={jumped:false}
     if(this.cat==='pepper'){
       this.effect('swing',this.p,this.range,.23,this.aim)
-      for(const e of this.enemies)if(distance(this.p,e)<this.range+rats[e.type].r&&Math.abs(deltaAngle(angleTo(this.p,e),this.aim))<1.22)this.hit(e,this.damage,25*(1+this.stats.knock/100))
-    }else{
-      this.shoot(this.p,this.aim,this.cat==='ember'?450:575,this.cat==='ember'?'bolt':'seed',this.damage,this.stats.pierce,(this.cat==='ember'?7:4.8)*(1+this.stats.size/100),1.25,target.id)
+      for(const e of this.enemies)if(distance(this.p,e)<this.range+rats[e.type].r&&Math.abs(deltaAngle(angleTo(this.p,e),this.aim))<1.22)this.hit(e,this.damage,25*(1+this.stats.knock/100),instance)
+      return
     }
+    const targets=this.enemies.filter(e=>e.hp>0&&distance(this.p,e)<this.range).sort((a,b)=>distance(this.p,a)-distance(this.p,b))
+    for(let i=0;i<this.projectileCount;i++){
+      const enemy=targets[i%targets.length]
+      if(this.cat==='lyra'){
+        const spread=i>=targets.length?15:0,a=i*2.4
+        this.scheduleImpact('star',{x:enemy.x+Math.cos(a)*spread,y:enemy.y+Math.sin(a)*spread},balance.starFallTime+i*.035,balance.starRadius*(1+this.stats.size/100),this.damage,instance)
+      }else{
+        const a=angleTo(this.p,enemy)+(i>=targets.length?(i%2?1:-1)*Math.ceil(i/2)*.045:0)
+        this.shoot(this.p,a,this.cat==='ember'?450:575,this.cat==='ember'?'bolt':'seed',this.damage,(this.cat==='ember'?7:4.8)*(1+this.stats.size/100),1.25,enemy.id,instance)
+      }
+    }
+  }
+  scheduleImpact(kind:Impact['kind'],p:Point,delay:number,r:number,damage:number,instance:AttackInstance){
+    this.impacts.push({x:clamp(p.x,30,rules.width-30),y:clamp(p.y,30,rules.height-30),kind,delay,timer:delay,r,damage,instance})
+  }
+  advanceImpacts(dt:number){
+    this.impacts=this.impacts.filter(m=>{
+      m.timer-=dt
+      if(m.timer>0)return true
+      this.effect(m.kind==='starfall'?'meteor':'comet',m,m.r,.28)
+      const targets=this.enemies.filter(e=>e.hp>0&&distance(m,e)<m.r+rats[e.type].r*.5)
+      if(m.kind==='star')targets.sort((a,b)=>distance(m,a)-distance(m,b)).splice(balance.starTargetCap)
+      for(const e of targets)this.hit(e,m.damage,0,m.instance)
+      if(m.kind==='starfall')this.sound('impact')
+      return false
+    })
   }
   active(){
     if(this.mode!=='play'||this.skillCD>0)return
+    const instance={jumped:false}
     this.skillCD=this.skillDelay;this.attackPulse=1;this.sound(this.spec.skill)
     if(this.cat==='ember'){
       let best:Enemy|undefined,score=-1
@@ -152,12 +238,21 @@ export class Game {
         if(s>score){score=s;best=e}
       }
       const x=best?.x??clamp(this.p.x+Math.cos(this.aim)*170,32,rules.width-32),y=best?.y??clamp(this.p.y+Math.sin(this.aim)*170,32,rules.height-32)
-      this.marker={x,y,timer:.55,r:127*(1+this.stats.size/300),damage:this.damage*4.5}
+      this.scheduleImpact('starfall',{x,y},.55,this.skillExtent,this.damage*4.5,instance)
     }else if(this.cat==='mochi'){
-      for(let i=-5;i<=5;i++)this.shoot(this.p,this.aim+i*.128,530,'seed',this.damage*2.4,4+this.stats.pierce,6*(1+this.stats.size/100),1.05)
+      for(let i=-5;i<=5;i++)this.shoot(this.p,this.aim+i*this.skillExtent/10,530,'seed',this.damage*2.4,6*(1+this.stats.size/100)*Math.sqrt(this.areaMultiplier),1.05,-1,instance)
+    }else if(this.cat==='lyra'){
+      const nearby=this.enemies.filter(e=>e.hp>0&&distance(this.p,e)<=this.skillExtent)
+      const phase=this.random()*TAU
+      for(let i=0;i<balance.showerCount;i++){
+        const a=phase+i*2.39996,r=this.skillExtent*Math.sqrt((i+.5)/balance.showerCount)
+        // Interleave targeted strikes with wide, evenly scattered landings.
+        const target=i%2===0&&nearby.length?nearby[(i/2)%nearby.length]:{x:this.p.x+Math.cos(a)*r,y:this.p.y+Math.sin(a)*r}
+        this.scheduleImpact('shower',target,.24+i*.055,balance.showerImpact*Math.sqrt(this.areaMultiplier),this.damage*balance.showerDamage,instance)
+      }
     }else{
-      const r=205*(1+this.stats.reach/100);this.effect('bell',this.p,r,.48)
-      for(const e of this.enemies)if(distance(this.p,e)<=r)this.hit(e,this.damage*2.7,135*(1+this.stats.knock/100))
+      const r=this.skillExtent;this.effect('bell',this.p,r,.48)
+      for(const e of this.enemies)if(distance(this.p,e)<=r)this.hit(e,this.damage*2.7,135*(1+this.stats.knock/100),instance)
     }
   }
   inputDirection(){
@@ -172,14 +267,20 @@ export class Game {
   }
   enemyAI(e:Enemy,dt:number){
     const spec=rats[e.type],d=distance(this.p,e),a=angleTo(e,this.p)
+    if(e.burnNext>0&&e.burnNext<=this.time&&e.burnNext<=e.burnUntil+.000001){
+      this.deal(e,e.burnPower,'#ffaf76');e.burnNext+=balance.burnInterval
+      if(e.hp<=0||this.mode!=='play')return
+    }
+    const slow=e.chillUntil>this.time?1-balance.iceSlow:1
+    const dealt=e.weakUntil>this.time?1-balance.poisonReduction:1
     e.flash=Math.max(0,e.flash-dt);e.wait-=dt;e.timer-=dt
     if(e.state==='rest'){if(e.timer<=0){e.state='walk';e.wait=isBoss(e)?1.5:2.3}return}
     if(e.state==='dash'){
-      e.face=e.angle;this.move(e,Math.cos(e.angle)*dt*510,Math.sin(e.angle)*dt*510,spec.r)
-      if(d<spec.r+16)this.hurt(spec.damage+4)
+      e.face=e.angle;this.move(e,Math.cos(e.angle)*dt*510*slow,Math.sin(e.angle)*dt*510*slow,spec.r)
+      if(d<spec.r+16)this.hurt((spec.damage+4)*dealt)
       if(e.timer<=0){e.state='rest';e.timer=1.4}return
     }
-    const pebble=(angle:number,speed:number)=>this.shoot(e,angle,speed,'pebble',spec.damage,0,6.5,4.6)
+    const pebble=(angle:number,speed:number)=>this.shoot(e,angle,speed,'pebble',spec.damage,6.5,4.6,-1,undefined,e)
     if(e.state==='volley'){
       e.beat-=dt
       if(e.beat<=0){const dir=e.angle-.85+e.burst*.22;for(const offset of [-1.35,0,1.35])pebble(dir+offset,162)
@@ -192,7 +293,7 @@ export class Game {
       else if(e.type==='guard'||(e.type==='regent'&&e.pattern%2===1)){e.state='dash';e.timer=e.type==='guard'?.58:.8}
       else if(e.type==='regent'){e.state='volley';e.burst=0;e.beat=0}
       else{
-        if(e.pattern%2===1){this.effect('warning',e,150,.32);if(d<150+13)this.hurt(18)}
+        if(e.pattern%2===1){this.effect('warning',e,150,.32);if(d<150+13)this.hurt(18*dealt)}
         else for(let i=0;i<15;i++)if(i%5!==0&&i%5!==1)pebble(e.angle+i*TAU/15,143)
         e.state='rest';e.timer=1.45
       }
@@ -201,8 +302,11 @@ export class Game {
     let heading=a
     if(e.type==='skitter'&&d>78)heading+=Math.sin(e.id)*.68
     if(e.type==='slinger'&&d<227)heading+=Math.PI
-    if(e.type!=='slinger'||d>318||d<227)this.walk(e,heading,spec.speed*(1+Math.min(.26,this.time*.00043)),dt)
-    if(d<spec.r+14)this.hurt(spec.damage)
+    const regular=e.type==='nibbler'||e.type==='skitter'||e.type==='slinger'
+    const ramp=clamp(this.time/balance.rampSeconds,0,1)
+    const boost=regular?balance.speedEarly+(balance.speedLate-balance.speedEarly)*ramp:1
+    if(e.type!=='slinger'||d>318||d<227)this.walk(e,heading,spec.speed*(1+Math.min(.26,this.time*.00043))*boost*slow,dt)
+    if(d<spec.r+14)this.hurt(spec.damage*dealt)
     const attackRange=e.type==='slinger'?363:e.type==='guard'?290:e.type==='regent'?450:e.type==='bellcap'?(e.pattern%2===0&&e.wait> -2.8?145:410):0
     if(d<=attackRange&&e.wait<=0){e.state='aim';e.angle=a;e.face=a;e.pattern++;e.timer=e.type==='slinger'?.92:1.12}
   }
@@ -228,15 +332,14 @@ export class Game {
     this.moving=Boolean(x||y||this.dash)
     if(x||y){if(!this.dash)this.moveAngle=Math.atan2(y,x)}
     if(this.moving){
-      const speed=this.dash?655:this.spec.speed*(1+this.stats.speed/100)
+      const speed=this.dash?655:this.moveSpeed
       this.move(this.p,Math.cos(this.moveAngle)*speed*dt,Math.sin(this.moveAngle)*speed*dt,15);this.stride+=dt*10
     }
     this.dash=Math.max(0,this.dash-dt);this.waves(dt)
     for(const e of this.enemies){if(e.hp>0)this.enemyAI(e,dt);if(this.mode!=='play')return}
     this.separate();this.autoCD-=dt;if(this.autoCD<=0)this.attack()
     if(this.mode!=='play')return
-    if(this.marker){const m=this.marker;m.timer-=dt
-      if(m.timer<=0){this.effect('meteor',m,m.r,.43);for(const e of this.enemies)if(distance(m,e)<m.r)this.hit(e,m.damage);this.marker=null;this.sound('impact')}}
+    this.advanceImpacts(dt)
     if(this.mode!=='play')return
     for(const s of this.shots){
       if(s.kind==='bolt'&&s.hits.size===0){
@@ -244,16 +347,31 @@ export class Game {
         if(t){const dir=angleTo(s,t);s.vx=Math.cos(dir)*450;s.vy=Math.sin(dir)*450}
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt
-      if(s.kind==='pebble'){if(distance(s,this.p)<14+s.r){this.hurt(s.damage);s.life=0}}
+      if(s.kind==='pebble'){if(distance(s,this.p)<14+s.r){this.hurt(s.damage*(s.weakAtLaunch||(s.owner&&s.owner.weakUntil>this.time)?1-balance.poisonReduction:1));s.life=0}}
       else for(const e of this.enemies)if(e.hp>0&&!s.hits.has(e.id)&&distance(e,s)<rats[e.type].r+s.r){
-        this.hit(e,s.damage);s.hits.add(e.id);if(s.pierce--<=0){s.life=0;break}
+        this.hit(e,s.damage,0,s.instance);s.hits.add(e.id);if(s.hits.size>=balance.projectileHitCap){s.life=0;break}
       }
       if(this.mode!=='play')return
     }
     this.shots=this.shots.filter(s=>s.life>0&&s.x>27&&s.x<rules.width-27&&s.y>27&&s.y<rules.height-27)
     this.enemies=this.enemies.filter(e=>e.hp>0)
     this.fx=this.fx.filter(f=>(f.life-=dt)>0)
-    const pickup=65*(1+this.stats.pickup/100)
+    this.numbers=this.numbers.filter(n=>(n.life-=dt)>0)
+    const cam=this.camera
+    this.drops=this.drops.filter(drop=>{
+      if(distance(this.p,drop)>balance.dropReach)return true
+      if(drop.kind==='health'){
+        if(this.hp>=this.maxHP)return true
+        this.hp=Math.min(this.maxHP,this.hp+this.maxHP*balance.healthFraction)
+      }else{
+        this.gems=this.gems.filter(g=>{
+          if(g.x<cam.x||g.x>cam.x+this.vw||g.y<cam.y||g.y>cam.y+this.vh)return true
+          this.xp+=g.value;return false
+        })
+      }
+      this.sound('gem');return false
+    })
+    const pickup=this.pickupRadius
     this.gems=this.gems.filter(g=>{
       const d=distance(this.p,g)
       if(d>pickup)return true

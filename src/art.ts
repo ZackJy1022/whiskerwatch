@@ -1,6 +1,6 @@
 // Garden, creature and weapon illustrations in logical world units.
 type Brush = CanvasRenderingContext2D;
-type CatKind = 'ember' | 'mochi' | 'pepper';
+type CatKind = 'ember' | 'mochi' | 'pepper' | 'lyra';
 type RatKind = 'nibbler' | 'skitter' | 'slinger' | 'guard' | 'bellcap' | 'regent';
 type Island = { x: number; y: number; r: number };
 const tau = Math.PI * 2;
@@ -72,6 +72,7 @@ const fur = {
   ember: { coat: '#e8904f', light: '#ffc58a', shadow: '#b66036', chin: '#ffdfae', cloak: '#665d88', shade: '#403c60', eye: '#528976' },
   mochi: { coat: '#e8e2d2', light: '#fff7e2', shadow: '#a9b6b0', chin: '#fff6e5', cloak: '#78916a', shade: '#435f55', eye: '#749c92' },
   pepper: { coat: '#49505c', light: '#6d727d', shadow: '#343d49', chin: '#838692', cloak: '#cb7953', shade: '#885446', eye: '#e6ba67' },
+  lyra: { coat: '#c7c5ce', light: '#e3dfdb', shadow: '#525b74', chin: '#f0e7dc', cloak: '#374777', shade: '#252e54', eye: '#8edcff' },
 };
 
 /** angle is aim in radians, phase is elapsed seconds, stride and attackPulse are 0..1. */
@@ -105,6 +106,11 @@ export function drawCat(c: Brush, cat: CatKind, x: number, y: number, angle: num
   shape(c, 'M-10 -7 Q-4 -5 6 -8 Q5 -1 9 5 Q4 9 -1 8 L-4 10 L-5 7 Q-11 9 -15 5 Q-11 0 -10 -7Z', p.cloak, ink, 1.1);
   shape(c, 'M-12 4 Q-5 9 -2 4 Q3 6 7 3', undefined, '#dab980', .75);
   shape(c, 'M-7 -5 Q-11 2 -10 5 M-4 -4 Q-5 2 -4 5', undefined, p.shade, 1);
+  if (cat === 'lyra') {
+    shape(c, 'M-12 4 L-8 1 L-5 4 L-2 2', undefined, '#bc994e', .65);
+    star(c, -8, 1, 1.7, '#f8d986');
+    star(c, -5, 4, 1.2, '#f8d986');
+  }
 
   // Slightly three-quarter head with inset ear fur, cheek tufts and whiskers.
   shape(c, 'M-13 -14 Q-14 -18 -13 -27 Q-7 -26 -4 -21 Q0 -23 6 -21 Q10 -26 15 -26 L14 -15 Q17 -12 16 -8 L18 -7 L14 -5 Q10 -1 2 0 Q-6 1 -10 -3 L-15 -4 L-13 -6 L-17 -8 L-14 -10Z', p.coat, ink, 1.45);
@@ -115,6 +121,10 @@ export function drawCat(c: Brush, cat: CatKind, x: number, y: number, angle: num
     shape(c, 'M-4 -21 L-.5 -15.6 L.6 -21 M2 -21 L4.8 -16 L6 -21 M-12 -15 L-8 -12 L-13 -13 M14 -15 L10 -12 L14 -13Z', p.shadow);
   } else if (cat === 'pepper') {
     shape(c, 'M-.5 -20 Q2 -21 4 -20 L2 -16Z', p.light);
+  } else if (cat === 'lyra') {
+    shape(c, 'M-12 -13 Q-7 -20 -2 -17 L2 -15 L6 -17 Q11 -19 14 -14 L14 -11 Q9 -7 4 -7 Q1 -10 -3 -8 Q-9 -8 -12 -12Z', p.shadow);
+    shape(c, 'M-13 -26 Q-9 -25 -6 -21 L-12 -18Z M9 -21 L14 -25 L13 -18Z', p.shadow);
+    shape(c, 'M-12 -24 L-8 -21 L-11 -20Z M10 -21 L13 -23 L12 -20Z', '#a18b99');
   } else {
     shape(c, 'M-11 -15 Q-9 -17 -7 -17 M10 -16 L12 -17', undefined, p.shadow, 1);
   }
@@ -132,6 +142,13 @@ export function drawCat(c: Brush, cat: CatKind, x: number, y: number, angle: num
   if (cat === 'mochi') {
     shape(c, 'M-12 -19 Q-10 -24 -5 -23 L2 -24 L8 -22 L12 -19 Q10 -22 5 -19 Q-3 -21 -12 -17Z', p.cloak, ink, .8);
     shape(c, 'M-8 -22 Q-14 -29 -18 -28 Q-16 -21 -8 -22Z', '#a0ae73', ink, .8);
+  }
+  if (cat === 'lyra') {
+    shape(c, 'M-12 -20 Q-11 -29 -4 -31 Q-14 -32 -19 -24 Q-18 -31 -12 -34 Q-5 -37 1 -31 L8 -23Z', p.cloak, ink, 1.1);
+    shape(c, 'M-15 -18.5 Q-7 -24 7 -25.2 L10 -23.7 Q-5 -21.4 -13.8 -17Z', '#dab972', ink, .7);
+    star(c, -4, -29, 1.9, '#ffdc82');
+    star(c, 3.5, 2, 2.7, '#f9dfa1');
+    oval(c, -19, -23.5, 1.3, 1.65, '#eac472', .1);
   }
 
   // Weapons recoil independently of walking. Each has an identifiable head.
@@ -152,6 +169,17 @@ export function drawCat(c: Brush, cat: CatKind, x: number, y: number, angle: num
     shape(c, 'M7 -.5 L7 5 L4 5 L3 .5Z', '#b48155', ink, .8);
     oval(c, 7, -5, 3, 3.6, '#d4af68', .25, ink, .8);
     shape(c, 'M3.5 -6 Q5.8 -10 10 -8 L11 -6 L4.4 -4Z', '#795a39', ink, .7);
+  } else if (cat === 'lyra') {
+    // Open brass rings and a spinning pointer distinguish the astrolabe in silhouette.
+    c.translate(9 + pulse * 2.4, -3 - pulse * 2);
+    c.rotate(-.18 + Math.sin(phase * 3) * .06);
+    oval(c, -7.2, -.8, 2.25, 2.25, 'transparent', 0, '#e4bc69', 1.1);
+    oval(c, 0, 0, 7.4, 7.4, '#303959', 0, ink, 2.15);
+    oval(c, 0, 0, 6.8, 6.8, 'transparent', 0, '#e5b95d', 1.6);
+    oval(c, 0, 0, 7.6, 2.65, 'transparent', -.48, '#ffe29a', 1.0);
+    c.rotate(phase * 1.2 + pulse * .8);
+    shape(c, 'M0 -5.9 L1.7 -1 L4.4 0 L1.2 1 L0 5.2 L-1.5 1 L-4 0 L-1.2 -1Z', '#efca75');
+    star(c, 0, 0, 2.8 + pulse, '#a6efff');
   } else {
     c.rotate(-.55 + pulse * 1.15 + Math.sin(angle) * .23);
     line(c, 0, 6, 7, -10, warmInk, 4.1);
@@ -161,7 +189,7 @@ export function drawCat(c: Brush, cat: CatKind, x: number, y: number, angle: num
     oval(c, 9, -7.8, 1.7, 1.3, '#8a724b');
   }
   c.restore();
-  oval(c, 8, 2, 3.6, 2.9, p.light, -.45, ink, .85);
+  oval(c, 8, 2, 3.6, 2.9, cat === 'lyra' ? p.shadow : p.light, -.45, ink, .85);
   c.restore();
 }
 

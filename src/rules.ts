@@ -1,6 +1,7 @@
-export type Cat = 'ember' | 'mochi' | 'pepper'
+export type Cat = 'ember' | 'mochi' | 'pepper' | 'lyra'
 export type Rat = 'nibbler' | 'skitter' | 'slinger' | 'guard' | 'bellcap' | 'regent'
 export const cats = {
+  lyra: {name:'Lyra', weapon:'Celestial Astrolabe', basic:'Falling Star', basicText:'Drops a star on a tight pair of rats.', skill:'Meteor Shower', skillText:'Showers the garden with falling meteors.', damage:24, rate:1.35, range:430, cooldown:9, hp:96, speed:210, icon:'orbit'},
   ember: {name:'Ember', weapon:'Moon Wand', basic:'Moonbolt', basicText:'Sends a seeking bolt toward the nearest rat.', skill:'Starfall', skillText:'Calls a meteor down on a cluster of rats.', damage:17, rate:1.45, range:430, cooldown:8, hp:100, speed:212, icon:'wand'},
   mochi: {name:'Mochi', weapon:'Acorn Repeater', basic:'Seedshot', basicText:'Rapidly pelts the nearest rat with seeds.', skill:'Seedstorm', skillText:'Scatters a wide fan of piercing seeds.', damage:9, rate:3.5, range:395, cooldown:6, hp:92, speed:226, icon:'acorn'},
   pepper: {name:'Pepper', weapon:'Bell Hammer', basic:'Bell swing', basicText:'Sweeps a heavy bell through nearby rats.', skill:'Bellquake', skillText:'Unleashes a shockwave that pushes rats back.', damage:31, rate:1.55, range:107, cooldown:6.5, hp:128, speed:217, icon:'bell'}
@@ -11,6 +12,23 @@ export const rules = {
   spawnBase:.85, spawnGrowth:.0034, wavePeriod:32, waveLength:7, waveIntensity:1.15, bossBudget:.20, recovery:15,
   dodgeCooldown:2.6, dodgeTime:.19, hurtImmunity:.88
 }
+export const balance = {
+  hpEarly:1.05, hpLate:1.20, speedEarly:1.03, speedLate:1.10, rampSeconds:600,
+  healthChance:.05, magnetChance:.03, healthFraction:.20, dropReach:31,
+  burnDuration:2, burnInterval:.5, burnFraction:.12,
+  lightningChance:.35, lightningFraction:.55, lightningRange:130,
+  iceDuration:1.8, iceSlow:.32, poisonDuration:2.5, poisonReduction:.30,
+  projectileHitCap:3, starRadius:32, starTargetCap:2, starFallTime:.26,
+  showerRadius:265, showerImpact:50, showerCount:12, showerDamage:1.9
+}
+export const elements = {
+  fire:{name:'Fire',icon:'flame',color:'#ffae79',text:`Burn for ${balance.burnDuration}s, dealing ${balance.burnFraction*100}% hit damage every ${balance.burnInterval}s. Hits refresh the strongest burn.`},
+  lightning:{name:'Lightning',icon:'bolt',color:'#f6d77c',text:`${Math.round(balance.lightningChance*100)}% chance to arc for ${Math.round(balance.lightningFraction*100)}% hit damage. One jump per attack or cast.`},
+  ice:{name:'Ice',icon:'snow',color:'#9cdef1',text:`Slow a rat’s movement by ${balance.iceSlow*100}% for ${balance.iceDuration}s. Hits refresh the slow.`},
+  poison:{name:'Poison',icon:'vial',color:'#b4d693',text:`Weaken a rat’s attacks by ${balance.poisonReduction*100}% for ${balance.poisonDuration}s. Hits refresh the effect.`}
+} as const
+export type Element = keyof typeof elements
+export const elementOrder:Element[]=['fire','lightning','ice','poison']
 export const islands = [
   {x:600,y:570,r:78},{x:1310,y:1060,r:72},{x:2210,y:1030,r:62},{x:2960,y:710,r:100},
   {x:760,y:1740,r:91},{x:1360,y:2040,r:65},{x:2240,y:1570,r:84},{x:2940,y:2060,r:78}
@@ -44,29 +62,27 @@ export const effects = {
   reach:{name:'Long handle',stat:'Melee reach',base:12,unit:'%',icon:'bell'},
   pickup:{name:'Lodestone',stat:'Pickup radius',base:25,unit:'%',icon:'gem'},
   maxHP:{name:'Lionheart',stat:'Max HP & current HP',base:12,unit:' HP',icon:'heart'},
-  heal:{name:'Garden tonic',stat:'Restore health',base:25,unit:' HP',icon:'leaf'},
-  cooldown:{name:'Pocket sundial',stat:'Skill cooldown',base:8,unit:'%',icon:'clock'},
-  pierce:{name:'Needlepoint',stat:'Additional targets pierced',base:1,unit:'',icon:'needle'},
+  skill:{name:'Astral dial',stat:'Active skill',base:5,unit:'%',icon:'clock'},
+  extra:{name:'Extra Projectiles',stat:'Basic projectile count',base:1,unit:'',icon:'salvo'},
   knock:{name:'Resonant brass',stat:'Melee knockback',base:24,unit:'%',icon:'wave'}
 } as const
 export type Effect = keyof typeof effects
 export type Card = {id:Effect, tier:number, gain:number}
-export const pierceByTier=[1,1,2,2,3,4]
-export const bonuses = () => ({damage:0,rate:0,speed:0,size:0,reach:0,pickup:0,maxHP:0,heal:0,cooldown:0,pierce:0,knock:0})
-export const caps:Partial<Record<Effect,number>>={rate:175,speed:65,cooldown:60,pierce:8}
-export function gainFor(id:Effect,tier:number,current:number,missingHP:number){
-  const value=id==='pierce'?pierceByTier[tier]:effects[id].base*rarities[tier].m
-  return Math.round(Math.max(0,Math.min(value,id==='heal'?missingHP:Infinity,(caps[id]??Infinity)-current))*100)/100
+export const bonuses = () => ({damage:0,rate:0,speed:0,size:0,reach:0,pickup:0,maxHP:0,skill:0,extra:0,knock:0})
+export const caps:Partial<Record<Effect,number>>={rate:175,speed:65,skill:60,extra:5}
+export function gainFor(id:Effect,tier:number,current:number){
+  const value=id==='extra'?1:effects[id].base*rarities[tier].m
+  return Math.round(Math.max(0,Math.min(value,(caps[id]??Infinity)-current))*100)/100
 }
-export function drawCards(cat:Cat,stats:ReturnType<typeof bonuses>,missingHP:number,random:()=>number):Card[]{
+export function drawCards(cat:Cat,stats:ReturnType<typeof bonuses>,random:()=>number):Card[]{
   const eligible=(Object.keys(effects) as Effect[]).filter(id=>{
-    if(['size','pierce'].includes(id)&&cat==='pepper')return false
-    if(['reach','knock'].includes(id)&&cat!=='pepper')return false
-    return gainFor(id,0,stats[id],missingHP)>0
+    if((id==='size'||id==='extra')&&cat==='pepper')return false
+    if((id==='reach'||id==='knock')&&cat!=='pepper')return false
+    return gainFor(id,0,stats[id])>0
   })
   const chosen:Effect[]=[]
   while(chosen.length<3)chosen.push(eligible.splice(Math.floor(random()*eligible.length),1)[0])
-  return chosen.map(id=>{const tier=rollRarity(random);return {id,tier,gain:gainFor(id,tier,stats[id],missingHP)}})
+  return chosen.map(id=>{const tier=rollRarity(random);return {id,tier,gain:gainFor(id,tier,stats[id])}})
 }
 export const threshold=(level:number)=>6+(level-1)*5
 export const clock=(s:number)=>Math.floor(s/60).toString().padStart(2,'0')+':'+Math.floor(s%60).toString().padStart(2,'0')
