@@ -1,6 +1,6 @@
 # Whiskerwatch
 
-Choose Ember, Mochi, Pepper, or Lyra the Star Mage and defend the Moonlit Garden. The Rat Regent arrives ten minutes into each round. Defeat the Regent to finish your watch or start another round at full health. Your upgrades, enchantment, level, XP and points carry over. The arena resets and rats become stronger and faster each round.
+Choose Ember, Mochi, Pepper, Lyra, Clover or Briar and defend the Moonlit Garden. The Rat Regent arrives ten minutes into each round. Defeat the Regent to finish your watch or start another round at full health. Your upgrades, enchantment, level, XP and points carry over. The arena resets and rats become stronger and faster each round.
 
 On GitHub Pages, end your watch from the pause menu or after a victory to post your score under a public nickname. Defeat also opens the score form. The Leaderboard shows scores across all rounds and lists the points for each enemy. The game works offline, with score posting available on the hosted game.
 

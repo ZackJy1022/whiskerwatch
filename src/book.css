@@ -174,7 +174,7 @@
 .field-footer button:disabled { cursor: default; opacity: .40; }
 .field-footer button:last-child { justify-self: end; }
 .field-footer button b { font: normal 1.13rem/.7 Georgia, serif; }
-@media (max-height: 700px) and (min-width: 701px) {
+@media (max-height: 795px) and (min-width: 701px) {
   .field-cover { min-height: 0; padding-block: 9px; }
   .field-leaf { padding-block: 17px; }
   .field-row { padding-block: 6px; }

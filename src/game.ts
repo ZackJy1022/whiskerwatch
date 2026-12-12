@@ -2,12 +2,17 @@ import {balance,bonuses,cats,clamp,difficultyAt,drawCards,islands,points,rats,ru
 import type {Card,Cat,Element,Rat} from './rules'
 export type Point={x:number,y:number}
 export type Mode='select'|'play'|'upgrade'|'enchant'|'pause'|'defeat'|'victory'|'finished'
-export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,damageMultiplier:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number}
+export type Enemy=Point & {id:number,type:Rat,hp:number,maxHP:number,damageMultiplier:number,angle:number,face:number,flash:number,state:'walk'|'aim'|'dash'|'rest'|'volley',timer:number,wait:number,pattern:number,burst:number,beat:number,burnUntil:number,burnNext:number,burnPower:number,chillUntil:number,weakUntil:number,thornUntil:number,nextVineHit:number,trapped:boolean}
 type AttackInstance={jumped:boolean}
 type Impact=Point & {kind:'star'|'shower'|'starfall',timer:number,delay:number,r:number,damage:number,instance:AttackInstance}
 type Pickup=Point & {kind:'health'|'magnet'}
 type DamageNumber=Point & {enemyId:number,value:number,born:number,life:number,color:string}
-export type Shot=Point & {vx:number,vy:number,r:number,life:number,damage:number,instance:AttackInstance,hits:Set<number>,kind:'bolt'|'seed'|'pebble',target:number,owner?:Enemy,weakAtLaunch:boolean}
+const projectiles = {
+  ember:{kind:'bolt',speed:450,r:7}, mochi:{kind:'seed',speed:575,r:4.8},
+  clover:{kind:'dew',speed:450,r:7}, briar:{kind:'thorn',speed:550,r:5.5}
+} as const
+type Patch=Point & {r:number,until:number}
+export type Shot=Point & {vx:number,vy:number,r:number,life:number,damage:number,instance:AttackInstance,hits:Set<number>,kind:typeof projectiles[keyof typeof projectiles]['kind']|'pebble',target:number,owner?:Enemy,weakAtLaunch:boolean}
 export type Fx=Point & {kind:'spark'|'leaf'|'dust'|'bell'|'swing'|'meteor'|'warning'|'star'|'dodge'|'hurt'|'arc'|'comet',life:number,total:number,r:number,angle:number}
 export type Gem=Point & {value:number}
 const angleTo=(a:Point,b:Point)=>Math.atan2(b.y-a.y,b.x-a.x)
@@ -27,6 +32,9 @@ export class Game {
   enemies:Enemy[]=[]; shots:Shot[]=[]; gems:Gem[]=[]; fx:Fx[]=[]; cards:Card[]=[]
   element:Element|null=null; speedFactor:1|2=1
   impacts:Impact[]=[]; drops:Pickup[]=[]; numbers:DamageNumber[]=[]
+  bloom:Patch|undefined=undefined
+  vines:(Patch & {instance:AttackInstance})[]=[]
+  trail:{until:number,instance:AttackInstance,r:number}|undefined=undefined
   vw=1200; vh=700; keys=new Set<string>()
   aim=0; moveAngle=0; moving=false; stride=0; attackPulse=0; autoCD=0; skillCD=0; dodgeCD=0; dash=0; immunity=0
   budget=0; nextId=0; nextGuard=rules.guardTime; bellSpawned=false; regentSpawned=false; restUntil=0
@@ -43,6 +51,8 @@ export class Game {
   get areaMultiplier(){return 1+this.stats.skill*2/100}
   get skillExtent(){
     if(this.cat==='mochi')return 1.28*this.areaMultiplier
+    if(this.cat==='clover')return balance.bloomRadius*Math.sqrt(this.areaMultiplier)
+    if(this.cat==='briar')return balance.vineRadius*Math.sqrt(this.areaMultiplier)
     const radius=this.cat==='lyra'?balance.showerRadius:this.cat==='pepper'?205*(1+this.stats.reach/100):127*(1+this.stats.size/300)
     return radius*Math.sqrt(this.areaMultiplier)
   }
@@ -135,7 +145,7 @@ export class Game {
     }
     const {hpMultiplier,damageMultiplier}=difficultyAt(this.time,this.level,isBoss({type}),this.round)
     const hp=rats[type].hp*hpMultiplier
-    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,damageMultiplier,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0})
+    this.enemies.push({...pos,id:++this.nextId,type,hp,maxHP:hp,damageMultiplier,angle:0,face:0,flash:0,state:'walk',timer:0,wait:type==='regent'?1:1.2+this.random(),pattern:0,burst:0,beat:0,burnUntil:0,burnNext:0,burnPower:0,chillUntil:0,weakUntil:0,thornUntil:0,nextVineHit:0,trapped:false})
     return true
   }
   announce(text:string){this.notice=text;this.noticeTTL=3.5}
@@ -187,7 +197,7 @@ export class Game {
   }
   hit(e:Enemy,damage:number,knock=0,instance:AttackInstance={jumped:false}){
     if(e.hp<=0||this.mode!=='play')return
-    this.effect(this.cat==='mochi'?'leaf':this.cat==='pepper'?'dust':'spark',e,15,.23,this.aim)
+    this.effect(this.cat==='mochi'||this.cat==='briar'?'leaf':this.cat==='pepper'?'dust':'spark',e,15,.23,this.aim)
     this.deal(e,damage,'#fff0cb')
     if(this.element==='lightning'&&!instance.jumped&&this.random()<balance.lightningChance){
       const other=this.enemies.filter(t=>t!==e&&t.hp>0&&distance(e,t)<=balance.lightningRange).sort((a,b)=>distance(e,a)-distance(e,b))[0]
@@ -234,7 +244,8 @@ export class Game {
         this.scheduleImpact('star',{x:enemy.x+Math.cos(a)*spread,y:enemy.y+Math.sin(a)*spread},balance.starFallTime+i*.035,balance.starRadius*(1+this.stats.size/100),this.damage,instance)
       }else{
         const a=angleTo(this.p,enemy)+(i>=targets.length?(i%2?1:-1)*Math.ceil(i/2)*.045:0)
-        this.shoot(this.p,a,this.cat==='ember'?450:575,this.cat==='ember'?'bolt':'seed',this.damage,(this.cat==='ember'?7:4.8)*(1+this.stats.size/100),1.25,enemy.id,instance)
+        const shot=projectiles[this.cat]
+        this.shoot(this.p,a,shot.speed,shot.kind,this.damage,shot.r*(1+this.stats.size/100),1.25,enemy.id,instance)
       }
     }
   }
@@ -276,9 +287,47 @@ export class Game {
         const target=i%2===0&&nearby.length?nearby[(i/2)%nearby.length]:{x:this.p.x+Math.cos(a)*r,y:this.p.y+Math.sin(a)*r}
         this.scheduleImpact('shower',target,.24+i*.055,balance.showerImpact*Math.sqrt(this.areaMultiplier),this.damage*balance.showerDamage,instance)
       }
+    }else if(this.cat==='clover'){
+      this.bloom={...this.p,r:this.skillExtent,until:this.time+balance.bloomDuration}
+    }else if(this.cat==='briar'){
+      this.trail={until:this.time+balance.trailDuration,instance,r:this.skillExtent}
+      this.layVine()
     }else{
       const r=this.skillExtent;this.effect('bell',this.p,r,.48)
       for(const e of this.enemies)if(distance(this.p,e)<=r)this.hit(e,this.damage*2.7,135*(1+this.stats.knock/100),instance)
+    }
+  }
+  private layVine(){
+    if(!this.trail)return
+    const {instance,r}=this.trail
+    this.vines.push({...this.p,r,instance,until:this.time+balance.vineLifetime})
+  }
+  private advancePlants(dt:number){
+    if(this.bloom){
+      const {r,until}=this.bloom
+      const elapsed=clamp(until-this.time+dt,0,dt)
+      if(distance(this.p,this.bloom)<=r)this.hp=Math.min(this.maxHP,this.hp+this.maxHP*balance.bloomHealPerSecond*elapsed)
+      if(this.time>=until)this.bloom=undefined
+    }
+    if(this.trail){
+      if(this.time>=this.trail.until)this.trail=undefined
+      else{
+        const last=this.vines.at(-1)
+        if(!last||distance(last,this.p)>=32)this.layVine()
+        else last.until=this.time+balance.vineLifetime
+      }
+    }
+    if(!this.vines.length)return
+    this.vines=this.vines.filter(v=>v.until>this.time)
+    // A rat standing in overlapping vines takes only one tick, even at a turn.
+    for(const e of this.enemies){
+      const vine=this.vines.find(v=>distance(e,v)<v.r+rats[e.type].r)
+      e.trapped=!!vine&&!isBoss(e)
+      if(vine&&this.time+1e-8>=e.nextVineHit){
+        e.nextVineHit=this.time+balance.vineInterval
+        this.hit(e,this.damage*balance.vineDamage,0,vine.instance)
+        if(this.mode!=='play')return
+      }
     }
   }
   inputDirection(){
@@ -297,7 +346,7 @@ export class Game {
       this.deal(e,e.burnPower,'#ffaf76');e.burnNext+=balance.burnInterval
       if(e.hp<=0||this.mode!=='play')return
     }
-    const slow=e.chillUntil>this.time?1-balance.iceSlow:1
+    const slow=e.trapped?0:(e.chillUntil>this.time?1-balance.iceSlow:1)*(e.thornUntil>this.time?1-balance.thornSlow:1)
     const dealt=e.damageMultiplier*(e.weakUntil>this.time?1-balance.poisonReduction:1)
     e.flash=Math.max(0,e.flash-dt);e.wait-=dt;e.timer-=dt
     if(e.state==='rest'){if(e.timer<=0){e.state='walk';e.wait=isBoss(e)?1.5:2.3}return}
@@ -346,7 +395,8 @@ export class Game {
         const dx=e.x-f.x,dy=e.y-f.y,d=Math.hypot(dx,dy),r=(rats[e.type].r+rats[f.type].r)*.87
         if(d>=r||e.state!=='walk'||f.state!=='walk')continue
         const push=Math.min(2.6,(r-d)*.5),ax=d?dx/d:1,ay=d?dy/d:0
-        this.move(e,ax*push,ay*push,rats[e.type].r);this.move(f,-ax*push,-ay*push,rats[f.type].r)
+        if(!e.trapped)this.move(e,ax*push,ay*push,rats[e.type].r)
+        if(!f.trapped)this.move(f,-ax*push,-ay*push,rats[f.type].r)
       }
       const k=cx+','+cy;const cell=cells.get(k);if(cell)cell.push(e);else cells.set(k,[e])
     }
@@ -364,19 +414,22 @@ export class Game {
       this.move(this.p,Math.cos(this.moveAngle)*speed*dt,Math.sin(this.moveAngle)*speed*dt,15);this.stride+=dt*10
     }
     this.dash=Math.max(0,this.dash-dt);this.waves(dt)
+    this.advancePlants(dt)
+    if(this.mode!=='play')return
     for(const e of this.enemies){if(e.hp>0)this.enemyAI(e,dt);if(this.mode!=='play')return}
     this.separate();this.autoCD-=dt;if(this.autoCD<=0)this.attack()
     if(this.mode!=='play')return
     this.advanceImpacts(dt)
     if(this.mode!=='play')return
     for(const s of this.shots){
-      if(s.kind==='bolt'&&s.hits.size===0){
+      if((s.kind==='bolt'||s.kind==='dew')&&s.hits.size===0){
         const t=this.enemies.find(e=>e.id===s.target&&e.hp>0)
         if(t){const dir=angleTo(s,t);s.vx=Math.cos(dir)*450;s.vy=Math.sin(dir)*450}
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt
       if(s.kind==='pebble'){if(distance(s,this.p)<14+s.r){this.hurt(s.damage*(s.weakAtLaunch||(s.owner&&s.owner.weakUntil>this.time)?1-balance.poisonReduction:1));s.life=0}}
       else for(const e of this.enemies)if(e.hp>0&&!s.hits.has(e.id)&&distance(e,s)<rats[e.type].r+s.r){
+        if(s.kind==='thorn')e.thornUntil=this.time+balance.thornDuration
         this.hit(e,s.damage,0,s.instance);s.hits.add(e.id);if(s.hits.size>=balance.projectileHitCap){s.life=0;break}
       }
       if(this.mode!=='play')return

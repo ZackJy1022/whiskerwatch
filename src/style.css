@@ -39,7 +39,8 @@ h1{margin:5px 0 7px;line-height:1.12;font-size:clamp(2.65rem,4.4vw,4.8rem);font-
 .cat-card.chosen{border-color:#f5cb82;box-shadow:0 0 0 2px #e1b46c66,0 8px 32px #040a0e88}
 .portrait{position:relative;overflow:hidden;height:clamp(162px,25.6vh,276px);width:100%;background:#273233}
 .portrait img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 34%;transition:transform .4s}
-.cat-card:hover .portrait img{transform:scale(1.025)}
+.art-frame{position:absolute;inset:0;container-type:size;transition:transform .4s}
+.cat-card:hover .art-frame{transform:scale(1.025)}
 .portrait-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,16,22,.04) 45%,rgba(15,26,31,.38) 66%,#202d32 100%)}
 .identity{position:absolute;bottom:12px;left:clamp(15px,1.5vw,25px);color:#fff6df}
 .identity h2{font-weight:500;font-size:clamp(1.9rem,2.55vw,2.8rem);line-height:1.1;letter-spacing:-.035em;text-shadow:0 2px 5px #10171d}
@@ -79,7 +80,18 @@ kbd{font:600 .72rem/1.1 "Segoe UI",sans-serif;white-space:nowrap;padding:3px 6px
 .hud{position:absolute;inset:20px 23px auto;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
 .vitals,.time,.pauseBtn,.actionhud>*,#boss:not(:empty),#notice:not(:empty){border:1px solid #aba17a83;background:linear-gradient(135deg,#1c2b30f5,#142227ee);border-radius:9px;box-shadow:0 4px 12px #0d19194a}
 .vitals{display:flex;align-items:center;padding:9px;gap:11px;width:242px}
-.vitals>div{flex:1}.vitals img{width:53px;height:58px;object-fit:cover;border:1px solid #bfa16f88;border-radius:5px}
+.vitals>div{flex:1}.avatar{position:relative;container-type:size;overflow:hidden;width:53px;height:58px;border:1px solid #bfa16f88;border-radius:5px}
+.avatar img{width:100%;height:100%;object-fit:cover}
+/* Frame the two portraits in the shared 1536 × 1024 illustration above its lettering. */
+:is(.avatar,.art-frame) img:is(.clover,.briar){
+  position:absolute;width:max(266cqw,444cqh);height:auto;left:50%;top:50%;
+  transform:translate(-28.5%,-22.7%)
+}
+:is(.avatar,.art-frame) img.briar{transform:translate(-71.4%,-22.7%)}
+.cat-card:is(.clover,.briar) .art-frame{bottom:14%}
+.art-frame img:is(.clover,.briar){width:max(301cqw,444cqh);transform:translate(-31.35%,-22.7%)}
+.art-frame img.briar{transform:translate(-74.45%,-22.7%)}
+.cat-card:is(.clover,.briar) .portrait-shade{background:linear-gradient(180deg,transparent 48%,#101c2040 60%,#202d32 86%)}
 .hudname,.rarity{display:flex;align-items:center;justify-content:space-between}
 .hudname strong{font:600 19px Georgia,serif}.hudname span{font-size:10px;letter-spacing:.06em;color:var(--gold)}
 .meter{position:relative;background:#0d191c;overflow:hidden;border-radius:4px}.meter i,#boss i{display:block;height:100%}
@@ -107,12 +119,44 @@ kbd{font:600 .72rem/1.1 "Segoe UI",sans-serif;white-space:nowrap;padding:3px 6px
 @media(max-width:800px){.topbar{height:60px}.select-body{width:94vw}.roster{gap:10px}.abilities{padding:2px 11px 11px;gap:9px}.ability-icon{display:none}.identity{left:12px}.portrait{height:180px}.brand{font-size:22px}.intro h1{font-size:2.65rem}.begin{margin-top:20px}}
 @media(max-width:600px){.scene{background:#1a282e}.topbar{padding:0 12px}.topbar nav{gap:3px}.navrule{display:none}.topbar nav button{font-size:.73rem}.brand{font-size:19px;gap:4px}.brand .icon{width:27px}.intro h1{font-size:2.23rem}.intro p{font-size:.8rem}.select-body{width:92vw;padding:24px 0}.roster{grid-template-columns:1fr}.cat-card{display:grid;grid-template-columns:39% 1fr}.portrait{height:100%;min-height:145px;grid-row:1/3}.identity h2{font-size:1.65rem}.identity span{font-size:.65rem}.abilities{padding:10px 13px}.card-foot{padding:4px}.controls{flex-wrap:wrap;gap:9px 14px}.upgrades{gap:7px}.upgrade{padding:9px}.rarity{font-size:.58rem}.rarity kbd{display:none}.upgrade h3{font-size:1rem}.upgrade-glyph{width:36px;height:36px;font-size:1rem}.guide-columns{grid-template-columns:1fr}.hud{inset:8px 8px auto}.vitals{width:155px}.vitals img{display:none}.time{left:auto;right:44px;transform:none;gap:5px;padding:8px}.actionhud{gap:4px;bottom:8px}.actionhud>*{gap:4px;padding:6px}.actionhud .icon{width:14px}.actionhud b{font-size:.72rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
-/* Four guardians share the illustrated roster. */
-@media(min-width:901px){
-  .select-body{width:min(1330px,94vw)}
-  .roster{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(13px,1.25vw,22px)}
-  .abilities{padding-inline:clamp(13px,1.1vw,21px)}
+@media(min-width:1160px){
+  .select-body{width:min(1730px,96vw)}
+  .roster{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(10px,.88vw,18px)}
+  .abilities{padding-inline:clamp(12px,.93vw,19px);grid-template-rows:1fr 1fr}
+  .identity{left:14px}
+  .identity span{font-size:clamp(.75rem,.93vw,.9rem);gap:5px}
+  .portrait{height:clamp(152px,min(16vw,25vh),273px)}
 }
+@media(min-width:1160px) and (max-width:1540px){
+  .ability-icon{display:none}
+  .abilities p{font-size:.79rem}
+  .abilities>div>div{display:block}
+  .abilities small,.abilities strong{display:block}
+  .abilities strong{margin:2px 0}
+}
+@media(max-width:600px){.avatar{display:none}}
+@media(min-width:901px) and (max-width:1159px){
+  .select-body{width:96vw;padding:14px 0}
+  .roster{gap:12px}
+  .cat-card{display:grid;grid-template-columns:41% 1fr}
+  .portrait{height:100%;grid-row:1/3}
+  .portrait .identity{left:8px;right:5px}
+  .identity h2{font-size:1.65rem}
+  .identity span{font-size:.68rem;gap:3px}
+  .ability-icon,.profession{display:none}
+  .abilities{padding:10px;gap:8px}
+  .abilities p{font-size:.74rem}
+  .card-foot{padding:4px}
+}
+@media(min-width:901px) and (min-height:741px) and (max-height:825px){
+  .topbar{height:60px}
+  .select-body{padding-block:16px}
+  .intro{margin-bottom:18px}
+  .intro h1{font-size:3rem}
+  .begin{margin-top:17px}
+}
+.cat-card.clover{--tone:#a4df91}
+.cat-card.briar{--tone:#edb46b}
 @media(min-width:601px) and (max-width:900px){
   .select-body{width:min(730px,92vw)}
   .roster{grid-template-columns:repeat(2,minmax(0,1fr))}

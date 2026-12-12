@@ -1,4 +1,6 @@
 const shapes:Record<string,string>={
+  clover:'<path d="M12 12C2 8 8 0 12 4c4-4 10 4 0 8 4-10 12-4 8 0 4 4-4 10-8 0 10 4 4 12 0 8-4 4-10-4 0-8-4 10-12 4-8 0-4-4 4-10 8 0Zm0 0Q10 19 3 22"/>',
+  spool:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M6 7v10q6 3 12 0V7M6 16q-7 3 0 5h12q7-2 0-5M6 10l12 3M6 14l12 3M6 14l12-4"/>',
   trophy:'<path d="M6 3h12v5a6 6 0 0 1-12 0V3ZM6 5H2v2a5 5 0 0 0 5 5m11-7h4v2a5 5 0 0 1-5 5M12 14v4m-5 3h10l-2-3H9Z"/>',
   thumbsUp:'<path fill="currentColor" stroke="none" d="M2 10h4v11H2a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm6 0c3-2.5 4-5 4.5-8 0-.6.7-1 1.3-.8 3.3 1 2.6 4.4 1.6 7.3h4.8a2.6 2.6 0 0 1 2.5 3.2l-1.9 7a3.2 3.2 0 0 1-3.1 2.3H8Z"/>',
   orbit:'<circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-37 12 12)"/><path d="m12 5 .7 4.6 3.3 2.4-3.3 1.2L12 18l-1.2-4.8L8 12l2.8-2.4z"/>',

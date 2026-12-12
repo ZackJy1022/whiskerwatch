@@ -1,6 +1,6 @@
 import {bookHTML,bookPages,paintBook} from './book'
 import {Game} from './game'
-import {cats,rats,clock,threshold,rarities,effects,elements,elementOrder} from './rules'
+import {cats,guardians as lineup,rats,clock,threshold,rarities,effects,elements,elementOrder} from './rules'
 import type {Cat,Effect} from './rules'
 import {render} from './render'
 import {icon} from './icons'
@@ -9,10 +9,9 @@ import {playSound,soundOn,toggleSound,unlock} from './audio'
 
 export const game=new Game(Math.random,playSound)
 const root=document.querySelector<HTMLElement>('#app')!
-const lineup:Cat[]=['ember','mochi','pepper','lyra']
 const recommended=new Set<Effect>(['size','extra','skill','rate'])
 const keys=(s:string)=>`<kbd>${s}</kbd>`
-const art=(cat:Cat)=>`./art/${cat}.webp`
+const art=(cat:Cat)=>`./art/${cat==='clover'||cat==='briar'?'gardeners':cat}.webp`
 const controls=`<span>${keys('W A S D')}<i>/</i>${keys('↑ ← ↓ →')} Move</span><span>${keys('E')} Skill</span><span>${keys('Space')} Dodge</span><span>${keys('Esc')} Pause</span>`
 root.innerHTML=`
 <section id="selection" class="scene">
@@ -26,7 +25,7 @@ root.innerHTML=`
 </section>
 <section id="arena" hidden aria-label="Moonlit garden arena">
   <canvas id="world" aria-label="Whiskerwatch game arena"></canvas>
-  <div class="hud"><div class="vitals"><img id="avatar" alt=""><div><div class="hudname"><strong id="catName"></strong><span id="level"></span></div><div class="meter hp"><i></i><small></small></div><div class="meter xp"><i></i></div><div class="xptext"></div></div></div>
+  <div class="hud"><div class="vitals"><span class="avatar"><img id="avatar" alt=""></span><div><div class="hudname"><strong id="catName"></strong><span id="level"></span></div><div class="meter hp"><i></i><small></small></div><div class="meter xp"><i></i></div><div class="xptext"></div></div></div>
   <div class="time"><span id="round"></span><b>${icon('clock')} <span id="timer"></span></b><span id="killCount"></span><b class="score">${icon('trophy')} <span id="score"></span></b></div>
   <div class="hud-tools"><button data-act="stats">Stats</button><button data-act="speed" id="speedToggle" aria-label="Game speed">1×</button><button data-act="pause" class="pauseBtn" aria-label="Pause game">${icon('pause')}</button></div></div>
   <div id="boss"></div><div id="notice" aria-live="polite"></div>
@@ -40,10 +39,10 @@ let boardPage=new URLSearchParams(location.search).has('leaderboard')?0:-1
 let posted:Placement|undefined
 function soundLabel(){for(const b of root.querySelectorAll<HTMLButtonElement>('.soundBtn')){b.innerHTML=icon(soundOn()?'sound':'mute')+`<span>Sound ${soundOn()?'on':'off'}</span>`;b.setAttribute('aria-pressed',String(soundOn()))}}
 function roster(){
-  $('.roster').innerHTML=lineup.map((id,i)=>{
+  $('.roster').innerHTML=lineup.map(id=>{
     const c=cats[id],active=selected===id
     return `<button class="cat-card ${id} ${active?'chosen':''}" data-cat="${id}" aria-pressed="${active}" aria-label="Select ${c.name}, ${c.weapon}">
-      <div class="portrait"><img alt="" src="${art(id)}"><div class="portrait-shade"></div>${id==='lyra'?'<span class="profession">Star Mage</span>':''}<span class="selection-mark">${active?icon('check'):''}</span>
+      <div class="portrait"><span class="art-frame"><img class="${id}" alt="" src="${art(id)}"></span><div class="portrait-shade"></div>${id==='lyra'?'<span class="profession">Star Mage</span>':''}<span class="selection-mark">${active?icon('check'):''}</span>
       <div class="identity"><h2>${c.name}</h2><span>${icon(c.icon)} ${c.weapon}</span></div></div>
       <div class="abilities"><div><span class="ability-icon">${icon('sword')}</span><div><small>Basic attack</small><strong>${c.basic}</strong><p>${c.basicText}</p></div></div>
       <div><span class="ability-icon">${icon('star')}</span><div><small>Active skill</small><strong>${c.skill}</strong><p>${c.skillText}</p></div></div></div>
@@ -138,6 +137,7 @@ function hud(){
   if(stamp===lastHUD)return
   lastHUD=stamp
   const img=$<HTMLImageElement>('#avatar');if(img.getAttribute('src')!==art(g.cat))img.src=art(g.cat)
+  if(img.className!==g.cat)img.className=g.cat
   $('#catName').textContent=s.name;$('#level').textContent='LV '+g.level
   $('.hp i').style.width=100*g.hp/g.maxHP+'%';$('.hp small').textContent=Math.ceil(g.hp)+' / '+Math.ceil(g.maxHP)
   $('.xp i').style.width=100*g.xp/threshold(g.level)+'%';$('.xptext').textContent='XP  '+g.xp+' / '+threshold(g.level)

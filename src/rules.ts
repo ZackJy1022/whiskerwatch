@@ -1,6 +1,9 @@
-export type Cat = 'ember' | 'mochi' | 'pepper' | 'lyra'
+export const guardians = ['ember','mochi','pepper','lyra','clover','briar'] as const
+export type Cat = typeof guardians[number]
 export type Rat = 'nibbler' | 'skitter' | 'slinger' | 'guard' | 'bellcap' | 'regent'
 export const cats = {
+  clover: {name:'Clover', weapon:'Dewdrop Lantern', basic:'Dewdrop', basicText:'Fires a glowing drop at the nearest rat.', skill:'Healing Bloom', skillText:'Grow a flower that heals you while you stand nearby.', damage:18, rate:1.7, range:415, cooldown:10, hp:105, speed:210, icon:'clover'},
+  briar: {name:'Briar', weapon:'Bramble Spool', basic:'Thornshot', basicText:'Fires a thorn that slows the nearest rat.', skill:'Bramble Trail', skillText:'Leave a trail of vines that traps and damages rats.', damage:14, rate:2, range:410, cooldown:9, hp:98, speed:220, icon:'spool'},
   lyra: {name:'Lyra', weapon:'Celestial Astrolabe', basic:'Falling Star', basicText:'Drops a star on a tight pair of rats.', skill:'Meteor Shower', skillText:'Showers the garden with falling meteors.', damage:24, rate:1.35, range:430, cooldown:9, hp:96, speed:210, icon:'orbit'},
   ember: {name:'Ember', weapon:'Moon Wand', basic:'Moonbolt', basicText:'Sends a seeking bolt toward the nearest rat.', skill:'Starfall', skillText:'Calls a meteor down on a cluster of rats.', damage:17, rate:1.45, range:430, cooldown:8, hp:100, speed:212, icon:'wand'},
   mochi: {name:'Mochi', weapon:'Acorn Repeater', basic:'Seedshot', basicText:'Rapidly pelts the nearest rat with seeds.', skill:'Seedstorm', skillText:'Scatters a wide fan of piercing seeds.', damage:9, rate:3.5, range:395, cooldown:6, hp:92, speed:226, icon:'acorn'},
@@ -13,6 +16,9 @@ export const rules = {
   dodgeCooldown:2, dodgeTime:.19, hurtImmunity:.88
 }
 export const balance = {
+  bloomRadius:135, bloomDuration:4, bloomHealPerSecond:.05,
+  thornSlow:.25, thornDuration:1.5, trailDuration:3.5, vineLifetime:3,
+  vineRadius:45, vineInterval:.5, vineDamage:.7,
   speedEarly:1.03, speedLate:1.10, rampSeconds:600,
   budgetPerLevel:.06, hpPerLevel:.04, damagePerLevel:.02, scalingCap:30,
   bossLevelHPFactor:.5, bossDamageBonusCap:.30,

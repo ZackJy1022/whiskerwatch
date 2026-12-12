@@ -5,6 +5,8 @@ export const soundOn=()=>enabled
 export function unlock(){try{audio??=new AudioContext();if(audio.state==='suspended')void audio.resume().catch(()=>{})}catch{}}
 export function toggleSound(){enabled=!enabled;try{localStorage.setItem('whiskerwatch.sound',enabled?'on':'off')}catch{};if(enabled){unlock();playSound('choose')}}
 const notes:Record<string,[number,number,OscillatorType,number]>={
+  clover:[520,980,'sine',.15],'Healing Bloom':[440,1320,'sine',.64],
+  briar:[810,310,'triangle',.09],'Bramble Trail':[180,680,'triangle',.42],
   ember:[680,1140,'sine',.13],mochi:[570,230,'triangle',.065],pepper:[190,112,'triangle',.20],
   lyra:[1040,645,'sine',.18],'Meteor Shower':[660,1400,'triangle',.36],
   Starfall:[940,220,'sine',.46],Seedstorm:[290,890,'triangle',.23],Bellquake:[290,73,'sine',.67],

@@ -2,10 +2,9 @@ import './book.css'
 import { drawCat, drawGem, drawRat } from './art'
 import { drawPickup } from './pickupArt'
 import { icon } from './icons'
-import { balance, cats, rats, rules } from './rules'
+import { balance, cats, guardians, rats, rules } from './rules'
 import type { Cat, Rat } from './rules'
 
-const guardians: Cat[] = ['ember', 'mochi', 'pepper', 'lyra']
 const visitors: Rat[] = ['nibbler', 'skitter', 'slinger', 'guard', 'bellcap', 'regent']
 const keys = (label: string) => '<kbd>' + label + '</kbd>'
 const percent = (amount: number) => Number((amount * 100).toFixed(2)) + '%'
@@ -21,7 +20,7 @@ const elements = [
 
 const chapters = [
   { title: 'The first watch', plate: 'The garden patrol', caption: 'Keep moving while your weapon attacks the nearest rat in range.', note: 'Defeat the Regent at 10:00 to clear a round. Keep your build for a harder round or end your watch to post your score.' },
-  { title: 'Meet the guardians', plate: 'Four garden guardians', caption: 'Each guardian carries a different weapon and an active skill.', note: 'Flying bolts and seeds can hit three different rats each. Bell swings and star impacts have their own areas of effect.' },
+  { title: 'Meet the guardians', plate: 'Six garden guardians', caption: 'Each guardian carries a different weapon and an active skill.', note: 'Bolts, seeds, drops and thorns can each hit three different rats. Bell swings and star impacts have their own areas of effect.' },
   { title: 'Gems and supplies', plate: 'From rat to reward', caption: 'Defeat a rat, collect its mint gem, then choose a reward when your XP bar fills.', note: 'Gems stay where they fall. Circle the horde and return when the route is clear.' },
   { title: 'The fifth level', plate: 'Weapon enchantments', caption: 'At level 5, give your basic attack and active skill one element for the rest of the watch.', note: 'Choose an enchantment with a click or the 1–4 keys, then take the usual three-card reward. Extra levels wait in order.' },
   { title: 'Reading the rats', plate: 'Inside a charge lane', caption: 'Leave the amber lane before the charge. Attack while the guard recovers.', note: 'Every rat you defeat adds points across rounds. Open the Leaderboard to see the point values and player rankings.' },
@@ -47,6 +46,8 @@ function chapterText(page: number): string {
       mochi: 'Seedshot fires a rapid stream of seeds. Seedstorm sends a broad fan along your last aim, initially east.',
       pepper: 'Bell swing sweeps nearby rats. Bellquake pushes minions and elites away in a ring centered on Pepper.',
       lyra: 'Falling Star marks a small circle and strikes up to two rats at base size. Meteor Shower scatters quick impacts around Lyra.',
+      clover: `Dewdrop seeks the nearest rat. Stay in Healing Bloom to recover ${percent(balance.bloomHealPerSecond)} of max health per second for ${balance.bloomDuration} seconds.`,
+      briar: `Thornshot slows by ${percent(balance.thornSlow)} for ${balance.thornDuration}s. Move during Bramble Trail to trap and damage rats. Bosses take damage but can move.`,
     }
     return guardians.map(id => row(illustration(id, cats[id].name), cats[id].name + ' · ' + cats[id].weapon, descriptions[id])).join('')
   }
@@ -147,6 +148,9 @@ function paintScene(c: Brush, page: number, cat: Cat) {
       c.strokeStyle = '#9fe5d8'; c.beginPath(); c.ellipse(246, 95, 28, 9, 0, 0, tau); c.stroke()
       trail(c, 'M265 24L252 58 M269 29L259 54', '#c0e2e3', false, 2)
       c.fillStyle = '#f3d284'; c.fill(new Path2D('M251 52L253 59L260 61L254 64L252 71L249 65L242 63L248 60Z'))
+    } else if (cat === 'briar') {
+      trail(c, 'M135 99L198 87', '#b2d774', true, 2)
+      c.fillStyle='#ffdf80'; c.fill(new Path2D('M190 84L211 85L190 94L194 89Z'))
     } else if (cat === 'mochi') {
       for (let i = 0; i < 3; i++) ellipse(c, 151 + i * 25, 100 - i * 4, 4.2, 2.1, '#c7e1a2')
     } else {
@@ -155,9 +159,9 @@ function paintScene(c: Brush, page: number, cat: Cat) {
     }
   } else if (page === 1) {
     for (let i = 0; i < guardians.length; i++) {
-      const x = 78 + (i % 2) * 151, y = 66 + Math.floor(i / 2) * 90
+      const x = 55 + (i % 3) * 99, y = 66 + Math.floor(i / 3) * 90
       ellipse(c, x, y + 8, 41, 10, '#687a70')
-      actor(c, guardians[i], x, y, 1.33, i % 2 ? Math.PI : 0)
+      actor(c, guardians[i], x, y, 1.33, i % 3 === 2 ? Math.PI : 0)
     }
   } else if (page === 2) {
     enemy(c, 'nibbler', 65, 66, 1.45)
