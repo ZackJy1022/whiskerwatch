@@ -87,7 +87,7 @@ function sync(){
   showing=state
   if(boardPage>=0){
     modal(boardHTML(),'board')
-    void loadBoard(boardPage,posted)
+    void loadBoard(boardPage,showPlacement,posted)
     return
   }
   if(guide){modal(bookHTML(bookPage),'guide tutorial');paintBook(bookPage,home?selected:game.cat);return}
@@ -162,11 +162,14 @@ root.addEventListener('submit',async e=>{
   const form=e.target as HTMLFormElement
   if(form.id!=='postScore')return
   const placement=await submitScore(form,game)
-  if(!placement||!form.isConnected)return
+  if(placement&&form.isConnected)showPlacement(placement)
+})
+function showPlacement(placement:Placement){
   boardPage=Math.floor((placement.rank-1)/10)
   posted=placement
+  showing=''
   sync()
-})
+}
 function closePanel(){
   guide=false
   statsOpen=false
